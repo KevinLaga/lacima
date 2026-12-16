@@ -11,7 +11,8 @@ from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from django.contrib import messages
 
 from .models import Campo, CampoVariedad, Variedad, ProduccionDia, ProduccionItem, Salida
-from .forms import ProduccionDiaForm, ProduccionItemFormSet, ProduccionItemForm, SalidaItemForm, SalidaDiaForm, SalidaForm
+from .forms import (ProduccionDiaForm, ProduccionItemFormSet, ProduccionItemForm,
+                    SalidaItemForm, SalidaDiaForm, SalidaForm, todas_las_variedades)
 from django.forms import inlineformset_factory
 from django.urls import reverse
 from decimal import Decimal, ROUND_HALF_UP
@@ -395,15 +396,8 @@ def salidas_create(request):
             except Exception:
                 campo_post = None
 
-        # Limita variedades visibles según el campo del POST
-        if campo_post:
-            vids = list(
-                CampoVariedad.objects.filter(
-                    campo=campo_post, activo=True, variedad__activo=True
-                ).values_list("variedad_id", flat=True)
-            )
-        else:
-            vids = []
+        # Todas las variedades activas valen para cualquier campo
+        vids = list(todas_las_variedades().values_list("id", flat=True))
 
         for f in formset.forms:
             if "variedad" in f.fields:
@@ -637,13 +631,8 @@ def salidas_create(request):
         "fecha": fecha_get,
     }) #caffeine que bien narra este hijo de perra a este niño le falta un dopping no vaya a ser lol tio lol, vrg se ve fuerte el hijo de perrra , 
 
-    vids = []
-    if campo_actual:
-        vids = list(
-            CampoVariedad.objects
-            .filter(campo=campo_actual, activo=True, variedad__activo=True)
-            .values_list("variedad_id", flat=True)
-        )
+    # Un renglon por variedad activa, sin importar el campo
+    vids = list(todas_las_variedades().values_list("id", flat=True))
 
     # filas iniciales: una por variedad del campo, kg y clamshells en 0
     initial_rows = [
@@ -713,11 +702,7 @@ def produccion_create(request):
             campo_actual = Campo.objects.filter(activo=True).order_by("nombre").first()
 
     # --- 2) Orden y lista de variedades del campo (fija y estable) --- la orden debera ser realizada ya 
-    variedades_qs = Variedad.objects.filter(
-        id__in=CampoVariedad.objects.filter(
-            campo=campo_actual, activo=True, variedad__activo=True
-        ).values_list("variedad_id", flat=True)
-    ).order_by("nombre")
+    variedades_qs = todas_las_variedades()
 
     variedad_ids = list(variedades_qs.values_list("id", flat=True))
     # Para mostrar el nombre junto a cada formulario:
@@ -824,7 +809,16 @@ def produccion_create(request):
     # =======================
     # GET
     # =======================
-    form = ProduccionDiaForm(initial={"campo": campo_actual.id if campo_actual else None})
+    # La fecha viaja en la URL para que no se pierda al cambiar de campo
+    inicial = {"campo": campo_actual.id if campo_actual else None}
+    fecha_get = (request.GET.get("fecha") or "").strip()
+    if fecha_get:
+        try:
+            inicial["fecha"] = _date.fromisoformat(fecha_get)
+        except ValueError:
+            pass
+
+    form = ProduccionDiaForm(initial=inicial)
     formset = ItemsFormSet(initial=initial_rows, prefix="items")
     lock_variedad_field(formset)
 

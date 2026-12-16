@@ -1,6 +1,18 @@
 # arandano/forms.py
 from django import forms
 from .models import Campo, Variedad, CampoVariedad, ProduccionDia, ProduccionItem, SalidaDia, SalidaItem, Salida, DestinoSalida
+
+
+def todas_las_variedades():
+    """
+    Las variedades que se pueden capturar, en cualquier campo.
+
+    Antes se limitaba a las ligadas en Campo-Variedad, pero en el servidor
+    esas ligas no existian y los formularios salian vacios. Si algun dia se
+    quiere volver a separar por campo, este es el unico lugar que cambiar.
+    """
+    return Variedad.objects.filter(activo=True).order_by("nombre")
+
 from django.forms import formset_factory
 
 class SalidaForm(forms.ModelForm):
@@ -18,13 +30,9 @@ class SalidaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["campo"].queryset = Campo.objects.filter(activo=True).order_by("nombre")
         self.fields["variedad"].required = False
-        if campo_sel:
-            # Si llega un campo preseleccionado, filtra sus variedades
-            vids = CampoVariedad.objects.filter(campo=campo_sel, activo=True, variedad__activo=True)\
-                                        .values_list("variedad_id", flat=True)
-            self.fields["variedad"].queryset = Variedad.objects.filter(pk__in=vids).order_by("nombre")
-        else:
-            self.fields["variedad"].queryset = Variedad.objects.filter(activo=True).order_by("nombre")
+        # Todas las variedades activas, para cualquier campo: ya no se limita
+        # a las ligadas en Campo-Variedad, que en el servidor salian vacias.
+        self.fields["variedad"].queryset = todas_las_variedades()
 class SalidaDiaForm(forms.ModelForm):
     class Meta:
         model = SalidaDia
@@ -70,13 +78,8 @@ class SalidaItemForm(forms.Form):
     def __init__(self, *args, **kwargs):
         campo = kwargs.pop("campo", None)
         super().__init__(*args, **kwargs)
-        qs = Variedad.objects.none()
-        if campo:
-            qs = Variedad.objects.filter(
-                id__in=CampoVariedad.objects.filter(campo=campo, activo=True).values_list("variedad_id", flat=True),
-                activo=True
-            ).order_by("nombre")
-        self.fields["variedad"].queryset = qs
+        # Todas las variedades activas sirven para cualquier campo
+        self.fields["variedad"].queryset = todas_las_variedades()
 
 SalidaItemFormSet = formset_factory(SalidaItemForm, extra=0, can_delete=False)
 
