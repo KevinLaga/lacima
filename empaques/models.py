@@ -75,6 +75,7 @@ class Shipment(models.Model):
     order_dhg_ventura       = models.CharField("Núm. orden AGRICOLA DH&G VENTURA", max_length=50, blank=True, null=True)
     order_dhg_favela        = models.CharField("Núm. orden AGRICOLA DH&G FAVELA",  max_length=50, blank=True, null=True)
     order_dhg_crisoforo     = models.CharField("Núm. orden AGRICOLA DH&G CRISOFORO", max_length=50, blank=True, null=True)
+    order_angel_norte       = models.CharField("Núm. orden AGRICOLA ANGEL DEL NORTE", max_length=50, blank=True, null=True)
 
     # --- Números de factura por cliente ---
     invoice_lacima        = models.CharField("Núm. factura CIMA",                   max_length=50, blank=True, null=True)
@@ -92,6 +93,7 @@ class Shipment(models.Model):
     invoice_dhg_ventura   = models.CharField("Núm. factura AGRICOLA DH&G VENTURA",  max_length=50, blank=True, null=True)
     invoice_dhg_favela    = models.CharField("Núm. factura AGRICOLA DH&G FAVELA",   max_length=50, blank=True, null=True)
     invoice_dhg_crisoforo = models.CharField("Núm. factura AGRICOLA DH&G CRISOFORO", max_length=50, blank=True, null=True)
+    invoice_angel_norte   = models.CharField("Núm. factura AGRICOLA ANGEL DEL NORTE", max_length=50, blank=True, null=True)
 
     date = models.DateField(verbose_name="Fecha")
     carrier = models.CharField(max_length=50, verbose_name="Transportista", blank=True)
@@ -163,6 +165,7 @@ CLIENTE_CHOICES = [
     ("AGRICOLA DH&G VENTURA",  "AGRICOLA DH&G VENTURA"),
     ("AGRICOLA DH&G FAVELA",   "AGRICOLA DH&G FAVELA"),
     ("AGRICOLA DH&G CRISOFORO", "AGRICOLA DH&G CRISOFORO"),
+    ("AGRICOLA ANGEL DEL NORTE", "AGRICOLA ANGEL DEL NORTE"),
 
 ]
 class ShipmentItem(models.Model):

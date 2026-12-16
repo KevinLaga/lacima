@@ -59,6 +59,7 @@ class ShipmentForm(forms.ModelForm):
     order_dhg_ventura      = forms.CharField(label='Núm. orden AGRICOLA DH&G VENTURA',  required=False)
     order_dhg_favela       = forms.CharField(label='Núm. orden AGRICOLA DH&G FAVELA',   required=False)
     order_dhg_crisoforo    = forms.CharField(label='Núm. orden AGRICOLA DH&G CRISOFORO', required=False)
+    order_angel_norte      = forms.CharField(label='Núm. orden AGRICOLA ANGEL DEL NORTE', required=False)
 
     # --- Números de factura por cliente ---
     invoice_lacima       = forms.CharField(label='Núm. factura CIMA',                  required=False)
@@ -76,6 +77,7 @@ class ShipmentForm(forms.ModelForm):
     invoice_dhg_ventura  = forms.CharField(label='Núm. factura AGRICOLA DH&G VENTURA', required=False)
     invoice_dhg_favela   = forms.CharField(label='Núm. factura AGRICOLA DH&G FAVELA',  required=False)
     invoice_dhg_crisoforo = forms.CharField(label='Núm. factura AGRICOLA DH&G CRISOFORO', required=False)
+    invoice_angel_norte   = forms.CharField(label='Núm. factura AGRICOLA ANGEL DEL NORTE', required=False)
 
     class Meta:
         model = Shipment
@@ -86,9 +88,9 @@ class ShipmentForm(forms.ModelForm):
             'delivery_signature','driver_signature','invoice_number','tarimas_peco', "is_national",
 
 
-            'order_lacima','order_rc','order_gourmet','order_gbf','order_gh', 'order_dhg','order_dhg_gonzalo','order_dhg_cruces','order_el_garal','order_dhg_avila','order_dhg_otates','order_dhg_lopez','order_dhg_ventura','order_dhg_favela','order_dhg_crisoforo',
+            'order_lacima','order_rc','order_gourmet','order_gbf','order_gh', 'order_dhg','order_dhg_gonzalo','order_dhg_cruces','order_el_garal','order_dhg_avila','order_dhg_otates','order_dhg_lopez','order_dhg_ventura','order_dhg_favela','order_dhg_crisoforo','order_angel_norte',
 
-            'invoice_lacima','invoice_rc','invoice_gourmet','invoice_gbf','invoice_gh','invoice_dhg','invoice_dhg_gonzalo','invoice_dhg_cruces','invoice_el_garal','invoice_dhg_avila','invoice_dhg_otates','invoice_dhg_lopez','invoice_dhg_ventura','invoice_dhg_favela','invoice_dhg_crisoforo',
+            'invoice_lacima','invoice_rc','invoice_gourmet','invoice_gbf','invoice_gh','invoice_dhg','invoice_dhg_gonzalo','invoice_dhg_cruces','invoice_el_garal','invoice_dhg_avila','invoice_dhg_otates','invoice_dhg_lopez','invoice_dhg_ventura','invoice_dhg_favela','invoice_dhg_crisoforo','invoice_angel_norte',
         ]
         widgets = {
             "is_national": forms.CheckboxInput(attrs={"id":"id_is_national"})
@@ -109,6 +111,7 @@ class ShipmentForm(forms.ModelForm):
             'order_dhg_ventura':      'Núm. orden AGRICOLA DH&G VENTURA',
             'order_dhg_favela':       'Núm. orden AGRICOLA DH&G FAVELA',
             'order_dhg_crisoforo':    'Núm. orden AGRICOLA DH&G CRISOFORO',
+            'order_angel_norte':      'Núm. orden AGRICOLA ANGEL DEL NORTE',
 
             'invoice_lacima':      'Núm. factura CIMA',
             'invoice_rc':          'Núm. factura RC',
@@ -125,6 +128,7 @@ class ShipmentForm(forms.ModelForm):
             'invoice_dhg_ventura': 'Núm. factura AGRICOLA DH&G VENTURA',
             'invoice_dhg_favela':  'Núm. factura AGRICOLA DH&G FAVELA',
             'invoice_dhg_crisoforo': 'Núm. factura AGRICOLA DH&G CRISOFORO',
+            'invoice_angel_norte':   'Núm. factura AGRICOLA ANGEL DEL NORTE',
 
             "is_national": "Nacional",
         }
@@ -147,6 +151,7 @@ CLIENTE_CHOICES = [
     ("AGRICOLA DH&G VENTURA",  "AGRICOLA DH&G VENTURA"),
     ("AGRICOLA DH&G FAVELA",   "AGRICOLA DH&G FAVELA"),
     ("AGRICOLA DH&G CRISOFORO", "AGRICOLA DH&G CRISOFORO"),
+    ("AGRICOLA ANGEL DEL NORTE", "AGRICOLA ANGEL DEL NORTE"),
 ]
 
 class ShipmentItemForm(ModelForm):

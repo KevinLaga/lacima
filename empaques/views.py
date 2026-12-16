@@ -97,6 +97,7 @@ clientes = [
     "AGRICOLA DH&G VENTURA",
     "AGRICOLA DH&G FAVELA",
     "AGRICOLA DH&G CRISOFORO",
+    "AGRICOLA ANGEL DEL NORTE",
 ]
 LEGAL_CLIENT_NAME = {
 "La Cima Produce": "La Cima Produce, S.P.R. DE R.L",
@@ -113,6 +114,7 @@ LEGAL_CLIENT_NAME = {
 "AGRICOLA DH&G VENTURA": "AGRICOLA DH&G VENTURA",
 "AGRICOLA DH&G FAVELA":  "AGRICOLA DH&G FAVELA",
 "AGRICOLA DH&G CRISOFORO": "AGRICOLA DH&G CRISOFORO",
+"AGRICOLA ANGEL DEL NORTE": "AGRICOLA ANGEL DEL NORTE",
 }
 LOGO_SLUG = {
     'RC': 'rc-organics',
@@ -224,8 +226,13 @@ COMPANY_CANON = {
     'agricola dh & g crisoforo': 'AGRICOLA DH&G CRISOFORO',
     'agricola crisoforo': 'AGRICOLA DH&G CRISOFORO',
     'crisoforo': 'AGRICOLA DH&G CRISOFORO',
+    'AGRICOLA ANGEL DEL NORTE': 'AGRICOLA ANGEL DEL NORTE',
+    'agricola angel del norte': 'AGRICOLA ANGEL DEL NORTE',
+    'agricola angel': 'AGRICOLA ANGEL DEL NORTE',
+    'angel del norte': 'AGRICOLA ANGEL DEL NORTE',
+    'angel': 'AGRICOLA ANGEL DEL NORTE',
 }
-COMPANY_CHOICES = ['RC', 'LACIMA', 'GH', 'GOURMET', 'GBF', 'AGRICOLA DH & G', 'AGRICOLA DH&G GONZALO', 'AGRICOLA DH&G CRUCES', 'PRODUCTORA EL GARAL', 'AGRICOLA DH&G AVILA', 'AGRICOLA DH&G OTATES', 'AGRICOLA DH&G LOPEZ', 'AGRICOLA DH&G VENTURA', 'AGRICOLA DH&G FAVELA', 'AGRICOLA DH&G CRISOFORO']
+COMPANY_CHOICES = ['RC', 'LACIMA', 'GH', 'GOURMET', 'GBF', 'AGRICOLA DH & G', 'AGRICOLA DH&G GONZALO', 'AGRICOLA DH&G CRUCES', 'PRODUCTORA EL GARAL', 'AGRICOLA DH&G AVILA', 'AGRICOLA DH&G OTATES', 'AGRICOLA DH&G LOPEZ', 'AGRICOLA DH&G VENTURA', 'AGRICOLA DH&G FAVELA', 'AGRICOLA DH&G CRISOFORO', 'AGRICOLA ANGEL DEL NORTE']
 DEFAULT_COMPANY = 'LACIMA'  # elige el que prefieras por defecto
 
 import unicodedata
@@ -904,6 +911,8 @@ def _canon_company_label(name: str | None) -> str:
         return "AGRICOLA DH&G FAVELA"
     if "crisoforo" in n:
         return "AGRICOLA DH&G CRISOFORO"
+    if "angel" in n:
+        return "AGRICOLA ANGEL DEL NORTE"
     if "agricola" in n or "dhg" in n or "dh&g" in n or "dh & g" in n:
         return "AGRICOLA DH & G"
     return name.strip()
@@ -951,6 +960,9 @@ def _client_order_for(shipment, company_label):
     if "crisoforo" in lbl:
         return getattr(shipment, "order_dhg_crisoforo", None)
 
+    if "angel" in lbl:
+        return getattr(shipment, "order_angel_norte", None)
+
     if "agricola" in lbl or "dhg" in lbl or "dh&g" in lbl or "dh & g" in lbl:
         return getattr(shipment, "order_dhg", None)
 
@@ -997,6 +1009,8 @@ def _client_invoice_for(shipment, company_label):
         field = "invoice_dhg_favela"
     elif "crisoforo" in lbl:
         field = "invoice_dhg_crisoforo"
+    elif "angel" in lbl:
+        field = "invoice_angel_norte"
     elif "agricola" in lbl or "dhg" in lbl or "dh&g" in lbl or "dh & g" in lbl:
         field = "invoice_dhg"
     elif "garal" in lbl or "productora" in lbl:
@@ -1047,6 +1061,8 @@ def _iter_company_items(embarques, empresa_filter: str | None, mode: str = "espa
             return "AGRICOLA DH&G FAVELA"
         if "crisoforo" in low:
             return "AGRICOLA DH&G CRISOFORO"
+        if "angel" in low:
+            return "AGRICOLA ANGEL DEL NORTE"
 
         if "agricola" in low or "dhg" in low or "dh&g" in low or "dh & g" in low:
             return "AGRICOLA DH & G"
@@ -1775,7 +1791,7 @@ def production_today(request):
         "rows": rows,
         "ship_cols_labels": ship_cols,
         "empresa": empresa,
-        "empresas": ["RC", "LACIMA", "GH", "GOURMET", "GBF", "AGRICOLA DH & G", "AGRICOLA DH&G GONZALO", "AGRICOLA DH&G CRUCES", "PRODUCTORA EL GARAL", "AGRICOLA DH&G AVILA", "AGRICOLA DH&G OTATES", "AGRICOLA DH&G LOPEZ", "AGRICOLA DH&G VENTURA", "AGRICOLA DH&G FAVELA", "AGRICOLA DH&G CRISOFORO"],
+        "empresas": ["RC", "LACIMA", "GH", "GOURMET", "GBF", "AGRICOLA DH & G", "AGRICOLA DH&G GONZALO", "AGRICOLA DH&G CRUCES", "PRODUCTORA EL GARAL", "AGRICOLA DH&G AVILA", "AGRICOLA DH&G OTATES", "AGRICOLA DH&G LOPEZ", "AGRICOLA DH&G VENTURA", "AGRICOLA DH&G FAVELA", "AGRICOLA DH&G CRISOFORO", "AGRICOLA ANGEL DEL NORTE"],
 
         # Bloque inferior
         "exist_piso_ayer": exist_piso_ayer,
@@ -1858,6 +1874,7 @@ def production_xlsx(request, prod_date):
         "AGRICOLA DH&G VENTURA": "AGRICOLA DH&G VENTURA",
         "AGRICOLA DH&G FAVELA": "AGRICOLA DH&G FAVELA",
         "AGRICOLA DH&G CRISOFORO": "AGRICOLA DH&G CRISOFORO",
+        "AGRICOLA ANGEL DEL NORTE": "AGRICOLA ANGEL DEL NORTE",
     }
     LOGO_SLUG = {
         "LACIMA":  "la-cima-produce",
@@ -1875,6 +1892,7 @@ def production_xlsx(request, prod_date):
         "AGRICOLA DH&G VENTURA": "AGRICOLA",
         "AGRICOLA DH&G FAVELA": "AGRICOLA",
         "AGRICOLA DH&G CRISOFORO": "AGRICOLA",
+        "AGRICOLA ANGEL DEL NORTE": "AGRICOLA",
     }
     legal_name = LEGAL_COMPANY.get(empresa, empresa)
     logo_slug  = LOGO_SLUG.get(empresa)
@@ -3180,6 +3198,9 @@ def shipment_list(request):
                 if "crisoforo" in cname:
                     return getattr(embarque, "order_dhg_crisoforo", None)
 
+                if "angel" in cname:
+                    return getattr(embarque, "order_angel_norte", None)
+
                 if "agricola" in cname or "dhg" in cname or "dh&g" in cname or "dh & g" in cname:
                     return getattr(embarque, "order_dhg", None)
 
@@ -3657,6 +3678,8 @@ def shipment_list(request):
                 return getattr(embarque, "order_dhg_favela", None)
             if "crisoforo" in cname:
                 return getattr(embarque, "order_dhg_crisoforo", None)
+            if "angel" in cname:
+                return getattr(embarque, "order_angel_norte", None)
             if "agricola dh & g" in cname or "agricola" in cname or "dhg" in cname:
                 return getattr(embarque, "order_dhg", None)
             if "garal" in cname or "productora" in cname:
