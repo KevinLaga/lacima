@@ -12,5 +12,7 @@ urlpatterns = [
     path("salidas/nuevo/", views.salidas_create, name="salidas_create"),
     path("salidas/excel/", views.salidas_excel_rango, name="salidas_excel_rango"),
     path("salidas/excel/inventario/", views.salidas_excel_inventario, name="salidas_excel_inventario"),
+    path("entradas/", views.entradas_empaque, name="entradas_empaque"),
+    path("entradas/excel/", views.entradas_empaque_excel, name="entradas_empaque_excel"),
     
 ]

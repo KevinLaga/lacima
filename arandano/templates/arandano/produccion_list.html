@@ -1,183 +1,170 @@
-{% load static %}
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Producción diaria – Arándano</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 18px; }
-    h1 { margin-bottom: 12px; }
-    .actions-top { margin-bottom: 12px; }
-    .btn { padding: 8px 12px; border-radius: 8px; border: 1px solid #225577; background:#225577; color:#fff; text-decoration:none; }
-    table { width:100%; border-collapse: collapse; }
-    th, td { border: 1px solid #e5e7eb; padding: 8px; }
-    th { background:#225577; color:#fff; text-align:left; }
-    td.num { text-align: right; }
-  </style>
-</head>
-<body>
+{% extends "arandano/base_arandano.html" %}
 
-<h1>Producción  – Arándano</h1>
+{% block titulo %}Producción de arándano{% endblock %}
+{% block nav_prod %}active{% endblock %}
 
-<div class="actions-top">
-  <form method="get" style="margin-bottom:12px; display:flex; gap:8px; align-items:center;">
-      <!-- Botones de acción -->
-  <a class="btn" href="{% url 'arandano:arandano_produccion_create' %}" style="padding:6px 10px;border:1px solid #225577;border-radius:6px;background:#225577;color:#fff;text-decoration:none;">
-    + Registrar entradas
-  </a>
-  <a class="btn" href="{% url 'arandano:salidas_create' %}" style="padding:6px 10px;border:1px solid #225577;border-radius:6px;background:#225577;color:#fff;text-decoration:none;">
-    - Registrar salida
-  </a>
-  <a class="btn secondary" href="{% url 'arandano:salidas_list' %}" style="padding:6px 10px;border:1px solid #225577;border-radius:6px;background:#fff;color:#225577;text-decoration:none;">
-    Ver salidas
-  </a>
-  <label>Campo:&nbsp;</label>
-  <select name="campo" onchange="this.form.submit()">
-    <option value="all" {% if not campo_sel %}selected{% endif %}>General (todos)</option>
-    {% for c in campos %}
-      <option value="{{ c.id }}" {% if campo_sel and campo_sel.id == c.id %}selected{% endif %}>{{ c.nombre }}</option>
-    {% endfor %}
-  </select>
+{% block contenido %}
 
-
-</form>
-<form method="get" action="{% url 'arandano:salidas_excel_inventario' %}" style="display:flex; gap:8px; align-items:end;">
-  <div>
-    <label>Inicio</label><br>
-    <input type="date" name="start" required>
-  </div>
-  <div>
-    <label>Fin</label><br>
-    <input type="date" name="end" required>
-  </div>
-  {% if campo_sel %}
-    <input type="hidden" name="campo" value="{{ campo_sel.id }}">
-  {% elif request.GET.campo and request.GET.campo != 'all' %}
-    <input type="hidden" name="campo" value="{{ request.GET.campo }}">
-  {% else %}
-    <input type="hidden" name="campo" value="all">
-  {% endif %}
-  <button type="submit" class="btn">Descargar Excel (Inventario)</button>
-</form>
-</div>
-
-
-
-
-
-<form method="get"
-      action="{% url 'arandano:arandano_produccion_excel_rango' %}"
-      style="margin:12px 0; display:flex; gap:8px; align-items:end;">
-  <div>
-    <label>Inicio</label><br>
-    <input type="date" name="start" required>
-  </div>
-  <div>
-    <label>Fin</label><br>
-    <input type="date" name="end" required>
+  <div class="top-bar">
+    <div>
+      <h1 class="page-title">Producción de arándano</h1>
+      <p class="page-sub">Kilos cosechados por día y campo, con su rezaga.</p>
+    </div>
+    <div class="top-actions">
+      <a href="{% url 'arandano:arandano_produccion_excel_rango' %}?{{ qs_excel }}"
+         class="btn btn-green">⬇ Excel del rango</a>
+      <a href="{% url 'arandano:arandano_produccion_create' %}" class="btn btn-primary">+ Nueva producción</a>
+    </div>
   </div>
 
-  {# Si hay campo seleccionado, manda su id; si no, manda 'all' para general #}
-  {% if campo_sel %}
-    <input type="hidden" name="campo" value="{{ campo_sel.id }}">
-  {% else %}
-    <input type="hidden" name="campo" value="all">
-  {% endif %}
-
-
-
-  <div>
-    <button type="submit" class="btn">Descargar Excel (Entradas solamente)</button>
+  <p class="section-title">Resumen de lo mostrado</p>
+  <div class="cards">
+    <div class="card">
+      <div class="lbl">Días capturados</div>
+      <div class="big">{{ n_dias }}</div>
+    </div>
+    <div class="card verde">
+      <div class="lbl">Producido</div>
+      <div class="big">{{ total_prod_general|floatformat:2 }}</div>
+      <div class="sub">kg</div>
+    </div>
+    <div class="card ambar">
+      <div class="lbl">Salidas</div>
+      <div class="big">{{ total_sal_general|floatformat:2 }}</div>
+      <div class="sub">kg</div>
+    </div>
+    <div class="card">
+      <div class="lbl">Neto en campo</div>
+      <div class="big">{{ total_neto_general|floatformat:2 }}</div>
+      <div class="sub">producido − salidas</div>
+    </div>
   </div>
-</form>
 
+  <form method="get" class="filters">
+    <div class="fld">
+      <label>Campo</label>
+      <select name="campo">
+        <option value="all">Todos</option>
+        {% for c in campos %}
+          <option value="{{ c.id }}" {% if campo_sel and campo_sel.id == c.id %}selected{% endif %}>{{ c.nombre }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="fld">
+      <label>Desde</label>
+      <input type="date" name="desde" value="{{ desde|date:'Y-m-d' }}">
+    </div>
+    <div class="fld">
+      <label>Hasta</label>
+      <input type="date" name="hasta" value="{{ hasta|date:'Y-m-d' }}">
+    </div>
+    <div class="fld"><button type="submit" class="btn-filter">Aplicar</button></div>
+    <div class="fld"><a href="{% url 'arandano:arandano_produccion_list' %}" class="btn-limpiar">Limpiar</a></div>
+  </form>
 
-<div class="card" style="margin:10px 0;padding:10px;border:1px solid #ddd;border-radius:8px;">
-  <h3 style="margin:0 0 8px 0;">Totales capturados</h3>
-  <table style="width:100%;border-collapse:collapse;">
-    <thead>
-      <tr>
-        <th style="text-align:left;border-bottom:1px solid #eee;">Campo</th>
-        <th class="num" style="border-bottom:1px solid #eee;">Producido (kg)</th>
-        <th class="num" style="border-bottom:1px solid #eee;">Salidas (kg)</th>
-        <th class="num" style="border-bottom:1px solid #eee;">Neto (kg)</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in tabla_totales %}
+  <!-- Producción por día -->
+  <p class="section-title">Producción por día</p>
+  <div class="table-card">
+    <table>
+      <thead>
         <tr>
-          <td style="border-bottom:1px solid #f3f4f6;">{{ r.campo }}</td>
-          <td class="num" style="border-bottom:1px solid #f3f4f6;">{{ r.producido|floatformat:2 }}</td>
-          <td class="num" style="border-bottom:1px solid #f3f4f6;">{{ r.salidas|floatformat:2 }}</td>
-          <td class="num" style="border-bottom:1px solid #f3f4f6;">{{ r.neto|floatformat:2 }}</td>
+          <th>Fecha</th>
+          <th>Campo</th>
+          <th class="num">Total kg</th>
+          <th class="num">Rezaga kg</th>
+          <th class="num">% rezaga</th>
+          <th class="num">Empacado kg</th>
+          <th>Variedades</th>
+          <th>Acciones</th>
         </tr>
-      {% empty %}
-        <tr><td colspan="4"><em>Sin capturas.</em></td></tr>
-      {% endfor %}
-      <tr>
-        <td style="font-weight:bold;">TOTALES</td>
-        <td class="num" style="font-weight:bold;">{{ total_prod_general|floatformat:2 }}</td>
-        <td class="num" style="font-weight:bold;">{{ total_sal_general|floatformat:2 }}</td>
-        <td class="num" style="font-weight:bold;">{{ total_neto_general|floatformat:2 }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-<div class="card" style="margin:10px 0;padding:10px;border:1px solid #ddd;border-radius:8px;">
-  <h3 style="margin:0 0 8px 0;">
-    Inventario por variedad (kg)
-    {% if campo_sel %}<small style="color:#666;">— {{ campo_sel.nombre }}</small>
-    {% else %}<small style="color:#666;">— General</small>{% endif %}
-  </h3>
-  <table style="width:100%;border-collapse:collapse;">
-    <thead>
-      <tr>
-        <th style="text-align:left;border-bottom:1px solid #eee;">Variedad</th>
-        <th style="text-align:right;border-bottom:1px solid #eee;">Stock (kg)</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for row in inventario_variedades %}
-        <tr>
-          <td style="border-bottom:1px solid #f3f4f6;">{{ row.variedad }}</td>
-          <td style="border-bottom:1px solid #f3f4f6;text-align:right;">{{ row.stock|floatformat:2 }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="2"><em>No hay inventario calculado.</em></td></tr>
-      {% endfor %}
-      <tr>
-        <td style="font-weight:bold;">TOTAL INVENTARIO</td>
-        <td style="font-weight:bold;text-align:right;">{{ total_stock_general|floatformat:2 }}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-<table>
-  <thead>
-    <tr>
-      <th>Fecha</th>
-      <th>Campo</th>
-      <th class="num">Total (kg)</th>
-      <th class="num">Rezaga (kg)</th>
-      <th class="num">Empacado (kg)</th>
-      <th>Excel</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for row in filas %}
-      <tr>
-        <td>{{ row.obj.fecha }}</td>
-        <td>{{ row.obj.campo }}</td>
-        <td class="num">{{ row.total|floatformat:2 }}</td>
-        <td class="num">{{ row.rezaga|floatformat:2 }}</td>
-        <td class="num">{{ row.empacado|floatformat:2 }}</td>
-        <td>
-          <a href="{% url 'arandano:arandano_produccion_excel_dia' row.obj.pk %}">Descargar</a>
-        </td>
-      </tr>
-    {% empty %}
-      <tr><td colspan="6"><em>Sin capturas.</em></td></tr>
-    {% endfor %}
-  </tbody>
-</table>
+      </thead>
+      <tbody>
+        {% for f in filas %}
+          <tr>
+            <td style="white-space:nowrap;"><strong>{{ f.obj.fecha|date:"d/m/Y" }}</strong></td>
+            <td><span class="tag tag-campo">{{ f.obj.campo.nombre }}</span></td>
+            <td class="num"><strong>{{ f.total|floatformat:2 }}</strong></td>
+            <td class="num">{{ f.rezaga|floatformat:2 }}</td>
+            <td class="num">{{ f.porc|floatformat:1 }}%</td>
+            <td class="num">{{ f.empacado|floatformat:2 }}</td>
+            <td>
+              {% for it in f.obj.items.all %}
+                {% if it.kg %}<span class="tag tag-var">{{ it.variedad.nombre }}</span> {% endif %}
+              {% endfor %}
+            </td>
+            <td style="white-space:nowrap;">
+              <a href="{% url 'arandano:arandano_produccion_excel_dia' f.obj.pk %}" class="link-action">⬇ Excel del día</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="empty">No hay producción capturada con ese filtro.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
+  {% include "arandano/_paginado.html" %}
+
+  <!-- Totales por campo -->
+  <p class="section-title">Totales por campo</p>
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Campo</th>
+          <th class="num">Producido kg</th>
+          <th class="num">Salidas kg</th>
+          <th class="num">Neto kg</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tabla_totales %}
+          <tr>
+            <td><span class="tag tag-campo">{{ t.campo }}</span></td>
+            <td class="num">{{ t.producido|floatformat:2 }}</td>
+            <td class="num">{{ t.salidas|floatformat:2 }}</td>
+            <td class="num"><strong>{{ t.neto|floatformat:2 }}</strong></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="empty">Sin datos.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if tabla_totales %}
+      <tfoot>
+        <tr>
+          <td>TOTAL</td>
+          <td class="num">{{ total_prod_general|floatformat:2 }}</td>
+          <td class="num">{{ total_sal_general|floatformat:2 }}</td>
+          <td class="num">{{ total_neto_general|floatformat:2 }}</td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+
+  <!-- Inventario por variedad -->
+  <p class="section-title">Inventario en campo por variedad</p>
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr><th>Variedad</th><th class="num">Stock kg</th></tr>
+      </thead>
+      <tbody>
+        {% for v in inventario_variedades %}
+          <tr>
+            <td>{{ v.variedad }}</td>
+            <td class="num {% if v.stock < 0 %}muted{% endif %}">{{ v.stock|floatformat:2 }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="2" class="empty">Sin datos.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if inventario_variedades %}
+      <tfoot>
+        <tr><td>TOTAL</td><td class="num">{{ total_stock_general|floatformat:2 }}</td></tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+
+{% endblock %}

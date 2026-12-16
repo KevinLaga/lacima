@@ -1,130 +1,133 @@
-{% load static %}
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Producción diaria – Arándano</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 18px; }
-    .row { display: grid; grid-template-columns: 160px 1fr; gap: 12px; margin-bottom: 10px; align-items: center; }
-    .card { border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin-top: 16px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    th, td { border: 1px solid #e5e7eb; padding: 8px; vertical-align: middle; }
-    th { background: #225577; color: #fff; text-align: left; }
-    .actions { margin-top: 14px; display:flex; gap: 8px; }
-    .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #225577; background:#225577; color:#fff; cursor:pointer; text-decoration:none; }
-    .btn.secondary { background: #fff; color:#225577; }
-    .hint { color:#666; font-size: 12px; }
-    .msgs { margin: 10px 0; padding: 8px 10px; border-radius: 8px; background: #f6f9ff; border: 1px solid #dbe7ff; }
-    .errorlist { color:#b91c1c; margin: 6px 0 0 0; }
-    td.num input { text-align: right; }
-  </style>
-  <script>
-    function onCampoChange(sel) {
-      const val = sel.value || '';
-      const base = window.location.pathname; // /arandano/nuevo/
-      const url = val ? (base + '?campo=' + encodeURIComponent(val)) : base;
-      window.location.href = url;
+{% extends "arandano/base_arandano.html" %}
+
+{% block titulo %}Nueva producción{% endblock %}
+{% block nav_prod %}active{% endblock %}
+
+{% block estilos %}
+    .form-card { background:#fff; border:1px solid #e5e7eb; border-radius:14px;
+                 box-shadow:0 2px 8px rgba(0,0,0,.06); margin-bottom:18px; overflow:hidden; }
+    .form-card h2 { margin:0; padding:14px 20px; font-size:14px; font-weight:700;
+                    color:#fff; background:#1e3a5f; letter-spacing:.3px; }
+    .form-card .inner { padding:20px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:16px; }
+    .campo label { display:block; font-size:11px; font-weight:700; color:#6b7280;
+                   margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px; }
+    .campo input, .campo select, .campo textarea {
+      width:100%; box-sizing:border-box; padding:9px 11px; border:1.5px solid #e5e7eb;
+      border-radius:7px; font-size:13px; font-family:inherit; color:#111827;
+      background:#fafafa; outline:none;
     }
-    document.addEventListener('DOMContentLoaded', function(){
-      var campoSel = document.getElementById('{{ form.campo.id_for_label }}');
-      if (campoSel) campoSel.addEventListener('change', function(){ onCampoChange(this); });
+    .campo select { height:40px; line-height:38px; padding:0 32px 0 11px;
+      -webkit-appearance:none; -moz-appearance:none; appearance:none;
+      background-color:#fafafa;
+      background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236b7280' d='M1.4 0 6 4.6 10.6 0 12 1.4 6 7.4 0 1.4z'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 11px center; }
+    .campo input:focus, .campo select:focus, .campo textarea:focus {
+      border-color:#1e3a5f; background-color:#fff; }
+    .campo .ayuda { font-size:11px; color:#9ca3af; margin-top:4px; }
+    .errorlist { color:#b91c1c; font-size:12px; margin:4px 0 0; padding:0; list-style:none; font-weight:600; }
+    .tabla-captura td input { width:100%; text-align:right; padding:8px 10px;
+      border:1.5px solid #e5e7eb; border-radius:7px; font-size:13px;
+      background:#fafafa; outline:none; }
+    .tabla-captura td input:focus { border-color:#1e3a5f; background:#fff; }
+    .acciones { display:flex; gap:10px; justify-content:flex-end; }
+{% endblock %}
+
+{% block contenido %}
+
+  <div class="top-bar">
+    <div>
+      <h1 class="page-title">Nueva producción</h1>
+      <p class="page-sub">Kilos cosechados por variedad y las clamshells usadas.</p>
+    </div>
+    <a href="{% url 'arandano:arandano_produccion_list' %}" class="btn btn-gray">← Volver</a>
+  </div>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+
+    <div class="form-card">
+      <h2>Datos del día</h2>
+      <div class="inner">
+        <div class="grid">
+          <div class="campo">
+            <label for="{{ form.fecha.id_for_label }}">Fecha</label>
+            {{ form.fecha }}{{ form.fecha.errors }}
+          </div>
+          <div class="campo">
+            <label for="{{ form.campo.id_for_label }}">Campo</label>
+            {{ form.campo }}{{ form.campo.errors }}
+            <div class="ayuda">Al cambiarlo se recargan sus variedades.</div>
+          </div>
+          <div class="campo">
+            <label for="{{ form.rezaga_kg.id_for_label }}">Rezaga (kg)</label>
+            {{ form.rezaga_kg }}{{ form.rezaga_kg.errors }}
+          </div>
+          <div class="campo">
+            <label for="{{ form.notas.id_for_label }}">Notas</label>
+            {{ form.notas }}{{ form.notas.errors }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <h2>Variedades{% if campo_actual %} de {{ campo_actual.nombre }}{% endif %}</h2>
+      {{ formset.management_form }}
+      <div class="table-card" style="box-shadow:none; border:none; margin:0; border-radius:0;">
+        <table class="tabla-captura">
+          <thead>
+            <tr>
+              <th style="width:34%;">Variedad</th>
+              <th class="num" style="width:16%;">Cosechado (kg)</th>
+              <th class="num" style="width:16%;">Clamshell 6 oz</th>
+              <th class="num" style="width:17%;">Clamshell 9.8 oz</th>
+              <th class="num" style="width:17%;">Clamshell 18 oz</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f, vobj in filas %}
+              <tr>
+                <td>
+                  <strong>{{ vobj.nombre|default:vobj }}</strong>
+                  {{ f.variedad }}{{ f.variedad.errors }}
+                </td>
+                <td>{{ f.kg }}{{ f.kg.errors }}</td>
+                <td>{{ f.cs_6oz }}{{ f.cs_6oz.errors }}</td>
+                <td>{{ f.cs_9_8oz }}{{ f.cs_9_8oz.errors }}</td>
+                <td>{{ f.cs_18oz }}{{ f.cs_18oz.errors }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="empty">
+                No hay variedades activas para este campo.
+                Se asignan desde el admin, en Campo-Variedad.
+              </td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="acciones">
+      <a href="{% url 'arandano:arandano_produccion_list' %}" class="btn btn-gray">Cancelar</a>
+      <button type="submit" class="btn btn-primary">Guardar producción</button>
+    </div>
+  </form>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Al cambiar el campo se recarga la página para traer sus variedades
+  document.addEventListener('DOMContentLoaded', function () {
+    var sel = document.getElementById('{{ form.campo.id_for_label }}');
+    if (!sel) return;
+    sel.addEventListener('change', function () {
+      var base = window.location.pathname;
+      window.location.href = this.value
+        ? base + '?campo=' + encodeURIComponent(this.value)
+        : base;
     });
-  </script>
-</head>
-<body>
-
-<h1>Producción diaria – Arándano</h1>
-
-{% if messages %}
-  <div class="msgs">
-    <ul>
-      {% for m in messages %}
-        <li>{{ m }}</li>
-      {% endfor %}
-    </ul>
-  </div>
-{% endif %}
-
-<form method="post" novalidate>
-  {% csrf_token %}
-
-  <div class="card">
-    <div class="row">
-      <label for="{{ form.fecha.id_for_label }}">Fecha</label>
-      {{ form.fecha }} {{ form.fecha.errors }}
-    </div>
-    <div class="row">
-      <label for="{{ form.campo.id_for_label }}">Campo</label>
-      {{ form.campo }} {{ form.campo.errors }}
-    </div>
-    <div class="row">
-      <label for="{{ form.rezaga_kg.id_for_label }}">Rezaga (kg)</label>
-      {{ form.rezaga_kg }} {{ form.rezaga_kg.errors }}
-    </div>
-    <div class="row">
-      <label for="{{ form.notas.id_for_label }}">Notas</label>
-      {{ form.notas }} {{ form.notas.errors }}
-    </div>
-    <div class="hint">Captura los kg cosechados por variedad y, si aplica, las clamshells usadas.</div>
-  </div>
-
-  <div class="card">
-    <h3>Variedades del campo{% if campo_actual %} “{{ campo_actual.nombre }}”{% endif %}</h3>
-
-    {{ formset.management_form }}
-    <table>
-      <thead>
-        <tr>
-          <th style="width:36%;">Variedad</th>
-          <th style="width:16%;">Cosechado (kg)</th>
-          <th style="width:16%;">Clamshells 6 oz</th>
-          <th style="width:16%;">Clamshells 9.8 oz</th>
-          <th style="width:16%;">Clamshells 18 oz</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for f, vobj in filas %}
-          <tr>
-            <!-- Variedad (texto) + campo oculto -->
-            <td>
-              <strong>{{ vobj.nombre|default:vobj }}</strong>
-              {{ f.variedad }}
-              {{ f.variedad.errors }}
-            </td>
-
-            <!-- Kg -->
-            <td class="num">
-              {{ f.kg }}
-              {{ f.kg.errors }}
-            </td>
-
-            <!-- Clamshells -->
-            <td class="num">
-              {{ f.cs_6oz }}
-              {{ f.cs_6oz.errors }}
-            </td>
-            <td class="num">
-              {{ f.cs_9_8oz }}
-              {{ f.cs_9_8oz.errors }}
-            </td>
-            <td class="num">
-              {{ f.cs_18oz }}
-              {{ f.cs_18oz.errors }}
-            </td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="5"><em>No hay variedades activas para este campo.</em></td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-
-  <div class="actions">
-    <button type="submit" class="btn">Guardar</button>
-    <a class="btn secondary" href="{% url 'arandano:arandano_produccion_list' %}">Volver</a>
-  </div>
-</form>
-
-</body>
-</html>
+  });
+</script>
+{% endblock %}

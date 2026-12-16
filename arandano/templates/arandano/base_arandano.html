@@ -1,0 +1,186 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Arándano{% endblock %} — La Cima</title>
+  <link rel="stylesheet" href="{% static 'admin/css/base.css' %}">
+  <style>
+    *, *::before, *::after { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+           background:#f0f2f5; min-height:100vh; color:#1f2937; }
+
+    /* ── Encabezado ── */
+    .page-header {
+      background:#1e3a5f; padding:0 28px; height:56px; display:flex;
+      align-items:center; justify-content:space-between; position:sticky; top:0;
+      z-index:100; box-shadow:0 2px 8px rgba(0,0,0,.2);
+    }
+    .header-left { display:flex; align-items:center; gap:20px; }
+    .brand { color:#fff; font-size:17px; font-weight:700; letter-spacing:.3px; }
+    .header-nav { display:flex; gap:6px; flex-wrap:wrap; }
+    .header-nav a {
+      color:#93c5fd; font-size:13px; font-weight:600; text-decoration:none;
+      padding:5px 11px; border-radius:6px; transition:background .15s;
+    }
+    .header-nav a:hover { background:rgba(255,255,255,.1); color:#fff; }
+    .header-nav a.active { background:rgba(255,255,255,.16); color:#fff; }
+    .btn-logout { background:#b91c1c; color:#fff !important; border:none;
+                  padding:6px 14px; border-radius:7px; font-size:13px;
+                  font-weight:600; cursor:pointer; }
+    .btn-logout:hover { background:#991b1b; }
+
+    .page-body { padding:28px 28px 48px; max-width:1500px; margin:0 auto; }
+    .top-bar { display:flex; align-items:center; justify-content:space-between;
+               flex-wrap:wrap; gap:14px; margin-bottom:22px; }
+    .page-title { font-size:24px; font-weight:700; color:#1e3a5f; margin:0; }
+    .page-sub { font-size:13px; color:#6b7280; margin:4px 0 0; }
+    .top-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+    .btn { display:inline-flex; align-items:center; gap:6px; padding:9px 18px;
+           border-radius:8px; font-size:14px; font-weight:600; text-decoration:none;
+           border:none; cursor:pointer; color:#fff !important; transition:opacity .15s; }
+    .btn:hover { opacity:.87; }
+    .btn-primary { background:#1e3a5f; }
+    .btn-green   { background:#15803d; }
+    .btn-gray    { background:#4b5563; }
+    .btn-violet  { background:#6d28d9; }
+
+    .section-title { font-size:12px; font-weight:700; letter-spacing:1px;
+                     text-transform:uppercase; color:#9ca3af; margin:0 0 14px; }
+
+    .msg { padding:11px 16px; border-radius:9px; font-size:14px;
+           margin-bottom:14px; font-weight:600; }
+    .msg.success { background:#dcfce7; color:#166534; }
+    .msg.error   { background:#fee2e2; color:#991b1b; }
+    .msg.warning { background:#fef9c3; color:#854d0e; }
+    .msg.info    { background:#dbeafe; color:#1e40af; }
+
+    /* ── Tarjetas de resumen ── */
+    .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(215px,1fr));
+             gap:14px; margin-bottom:24px; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+            padding:16px 18px; box-shadow:0 1px 4px rgba(0,0,0,.05); }
+    .card .lbl { font-size:11px; font-weight:700; letter-spacing:.6px;
+                 text-transform:uppercase; color:#9ca3af; }
+    .card .big { font-size:23px; font-weight:700; color:#1e3a5f; margin-top:6px;
+                 font-variant-numeric:tabular-nums; }
+    .card .sub { font-size:12px; color:#6b7280; margin-top:4px; }
+    .card.verde .big  { color:#15803d; }
+    .card.ambar .big  { color:#b45309; }
+    .card.violeta .big{ color:#6d28d9; }
+
+    /* ── Filtros ── */
+    .filters { background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+               padding:16px 18px; box-shadow:0 1px 4px rgba(0,0,0,.05);
+               margin-bottom:22px; display:grid;
+               grid-template-columns:repeat(auto-fit, minmax(190px,1fr));
+               gap:12px 14px; align-items:end; }
+    .fld label { display:block; font-size:11px; font-weight:700; color:#6b7280;
+                 margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px; }
+    .fld input, .fld select {
+      width:100%; box-sizing:border-box; height:40px; padding:0 11px;
+      border:1.5px solid #e5e7eb; border-radius:7px; font-size:13px;
+      font-family:inherit; color:#111827; background-color:#fafafa; outline:none;
+    }
+    /* El select nativo recorta el texto si no se le da alto propio */
+    .fld select {
+      line-height:38px; padding:0 32px 0 11px; text-overflow:ellipsis;
+      -webkit-appearance:none; -moz-appearance:none; appearance:none;
+      background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236b7280' d='M1.4 0 6 4.6 10.6 0 12 1.4 6 7.4 0 1.4z'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 11px center;
+    }
+    .fld input:focus, .fld select:focus { border-color:#1e3a5f; background-color:#fff; }
+    .btn-filter { width:100%; height:40px; padding:0 18px; background:#1e3a5f;
+                  color:#fff; border:none; border-radius:7px; font-size:13px;
+                  font-weight:600; cursor:pointer; }
+    .btn-filter:hover { background:#16304f; }
+    .btn-limpiar { display:block; text-align:center; height:40px; line-height:38px;
+                   border:1.5px solid #e5e7eb; border-radius:7px; font-size:13px;
+                   font-weight:600; color:#6b7280 !important; text-decoration:none;
+                   background:#fff; }
+    .btn-limpiar:hover { border-color:#9ca3af; color:#374151 !important; }
+
+    /* ── Tablas ── */
+    .table-card { background:#fff; border:1px solid #e5e7eb; border-radius:14px;
+                  box-shadow:0 2px 8px rgba(0,0,0,.06); overflow-x:auto;
+                  margin-bottom:24px; }
+    .table-card table { width:100%; border-collapse:collapse; }
+    /* El fondo va en el TH: admin/css/base.css pinta el th y taparía el del tr */
+    .table-card thead th {
+      background:#1e3a5f !important; padding:12px 13px; color:#fff !important;
+      font-size:12px; font-weight:700; text-align:left; letter-spacing:.3px;
+      white-space:nowrap; border-bottom:none;
+    }
+    .table-card thead th.num { text-align:right; }
+    .table-card td { padding:11px 13px; font-size:13px; color:#1f2937;
+                     border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+    .table-card tbody tr:last-child td { border-bottom:none; }
+    .table-card tbody tr:hover td { background:#f8fafc; }
+    .table-card tfoot td { background:#f8fafc; font-weight:700; color:#1e3a5f;
+                           border-top:2px solid #e5e7eb; }
+    .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .muted { color:#9ca3af; }
+    .empty { text-align:center; color:#9ca3af; padding:38px; font-size:13px; }
+
+    .tag { display:inline-block; padding:3px 9px; border-radius:6px;
+           font-size:11px; font-weight:700; }
+    .tag-campo   { background:#e0e7ff; color:#3730a3; }
+    .tag-empaque { background:#dcfce7; color:#166534; }
+    .tag-otro    { background:#fef9c3; color:#854d0e; }
+    .tag-var     { background:#f1f5f9; color:#475569; }
+
+    .link-action { color:#1e3a5f; font-weight:600; font-size:12px;
+                   text-decoration:none; padding:4px 9px; border-radius:6px;
+                   background:#eef2f7; }
+    .link-action:hover { background:#dde5ee; }
+
+    /* ── Paginado ── */
+    .paginado { display:flex; align-items:center; justify-content:center; gap:8px;
+                margin:-8px 0 26px; font-size:13px; color:#6b7280; }
+    .paginado a, .paginado span.actual {
+      padding:7px 13px; border-radius:7px; text-decoration:none;
+      border:1px solid #e5e7eb; background:#fff; color:#374151; font-weight:600;
+    }
+    .paginado a:hover { border-color:#1e3a5f; color:#1e3a5f; }
+    .paginado span.actual { background:#1e3a5f; border-color:#1e3a5f; color:#fff; }
+
+    {% block estilos %}{% endblock %}
+  </style>
+</head>
+<body>
+
+<header class="page-header">
+  <div class="header-left">
+    <span class="brand">🫐 La Cima · Arándano</span>
+    <nav class="header-nav">
+      <a href="{% url 'arandano:arandano_produccion_list' %}"
+         class="{% block nav_prod %}{% endblock %}">Producción</a>
+      <a href="{% url 'arandano:salidas_list' %}"
+         class="{% block nav_sal %}{% endblock %}">Salidas</a>
+      <a href="{% url 'arandano:entradas_empaque' %}"
+         class="{% block nav_ent %}{% endblock %}">Entradas a empaque</a>
+      <a href="{% url 'almacen_list' %}">🏭 Almacén</a>
+      <a href="{% url 'shipment_list' %}">Embarques</a>
+      <a href="{% url 'admin:index' %}">⚙️ Admin</a>
+    </nav>
+  </div>
+  <div class="header-right">
+    <form method="post" action="{% url 'logout' %}" style="margin:0">
+      {% csrf_token %}
+      <button type="submit" class="btn-logout">⎋ Cerrar sesión</button>
+    </form>
+  </div>
+</header>
+
+<div class="page-body">
+  {% if messages %}
+    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% endif %}
+
+  {% block contenido %}{% endblock %}
+</div>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

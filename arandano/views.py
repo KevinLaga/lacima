@@ -18,7 +18,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db.models import Prefetch
 from django.forms import formset_factory
 from .models import SalidaDia, SalidaItem, DestinoSalida
-from django.db.models import Sum
+from django.db.models import Sum, Count, Min, Max
+from django.db.models.functions import Coalesce
 from collections import defaultdict
 from django.contrib import messages
 from decimal import Decimal
@@ -30,6 +31,8 @@ from empaques.utils_inv import post_in_from_field
 from datetime import date as _date
 from django.utils.timezone import localdate
 from .utils_inv import stock_por_campo
+from .almacen_link import (registrar_entrada_almacen, entradas_queryset,
+                           resumen_por_campo, totales as totales_entradas)
 
 def aplicar_stock_a_formset(formset, campo, fecha):
     """
@@ -75,51 +78,287 @@ def aplicar_stock_a_formset(formset, campo, fecha):
 
     return formset
 
+def _filtros_comunes(request):
+    """
+    Lee los filtros que comparten todas las listas de arándano.
+
+    Devuelve (campo_sel, desde, hasta, querystring) donde el querystring sirve
+    para que los botones de Excel y el paginado conserven el filtro puesto.
+    """
+    campo_id = (request.GET.get("campo") or "").strip()
+    campo_sel = None
+    if campo_id and campo_id != "all":
+        campo_sel = Campo.objects.filter(pk=campo_id).first()
+
+    def _fecha(nombre):
+        v = (request.GET.get(nombre) or "").strip()
+        if not v:
+            return None
+        try:
+            return _date.fromisoformat(v)
+        except ValueError:
+            return None
+
+    desde, hasta = _fecha("desde"), _fecha("hasta")
+    # Si vienen al revés, se enderezan en vez de devolver una lista vacía
+    if desde and hasta and desde > hasta:
+        desde, hasta = hasta, desde
+
+    partes = []
+    if campo_sel:
+        partes.append(f"campo={campo_sel.id}")
+    if desde:
+        partes.append(f"desde={desde.isoformat()}")
+    if hasta:
+        partes.append(f"hasta={hasta.isoformat()}")
+    return campo_sel, desde, hasta, "&".join(partes)
+
+
+def _rango_para_excel(qs, desde, hasta, campo_sel):
+    """
+    Los Excel de rango exigen start/end: sin ellos devuelven 400.
+    Si el usuario no filtró por fecha, se usa el rango completo de lo que hay,
+    para que el botón siempre funcione.
+    """
+    if not desde or not hasta:
+        limites = qs.aggregate(min=Min("fecha"), max=Max("fecha"))
+        desde = desde or limites["min"] or _date.today()
+        hasta = hasta or limites["max"] or _date.today()
+    partes = ["start=%s" % desde.isoformat(), "end=%s" % hasta.isoformat()]
+    partes.append("campo=%s" % (campo_sel.id if campo_sel else "all"))
+    return "&".join(partes)
+
+
+def _paginar(request, qs, por_pagina=25):
+    from django.core.paginator import Paginator
+    pagina = Paginator(qs, por_pagina).get_page(request.GET.get("pagina"))
+    return pagina
+
+
 @login_required
 def salidas_list(request):
     """
-    /arandano/salidas/?campo=<id>
-    Lista de salidas por día (SalidaDia) con sus renglones (SalidaItem).
-    Permite filtrar por campo.
+    /arandano/salidas/
+    Salidas por día con sus renglones. Filtra por campo, rango de fechas y
+    destino; los totales salen de la base, no de recorrer todo en Python.
     """
-    campo_id = request.GET.get("campo")
     campos = Campo.objects.filter(activo=True).order_by("nombre")
+    campo_sel, desde, hasta, qs_filtro = _filtros_comunes(request)
+    destino_sel = (request.GET.get("destino") or "").strip().upper()
 
     base_qs = (
         SalidaDia.objects
         .select_related("campo")
         .prefetch_related(
-            Prefetch(
-                "items",
-                queryset=SalidaItem.objects.select_related("variedad").order_by("variedad__nombre"),
-            )
+            Prefetch("items",
+                     queryset=SalidaItem.objects.select_related("variedad")
+                                                .order_by("variedad__nombre"))
+        )
+        .annotate(
+            kg_total=Coalesce(Sum("items__kg"), Decimal("0")),
+            cs6_total=Coalesce(Sum("items__cs_6oz"), 0),
+            cs98_total=Coalesce(Sum("items__cs_9_8oz"), 0),
+            cs18_total=Coalesce(Sum("items__cs_18oz"), 0),
         )
         .order_by("-fecha", "-id")
     )
-    if campo_id and campo_id != "all":
-        base_qs = base_qs.filter(campo_id=campo_id)
-        campo_sel = Campo.objects.filter(pk=campo_id).first()
-    else:
-        campo_sel = None
+    if campo_sel:
+        base_qs = base_qs.filter(campo=campo_sel)
+    if desde:
+        base_qs = base_qs.filter(fecha__gte=desde)
+    if hasta:
+        base_qs = base_qs.filter(fecha__lte=hasta)
+    if destino_sel in ("EMPAQUE", "OTRO"):
+        base_qs = base_qs.filter(destino=destino_sel)
 
-    # Totales de kg por día (suma de items) y total global (en pantalla)
-    filas = []
-    total_global = 0
-    for s in base_qs:
-        total_dia = sum((it.kg or 0) for it in s.items.all())
-        total_global += float(total_dia or 0)
-        filas.append({
-            "obj": s,
-            "total_dia": total_dia,
-            "items": list(s.items.all()),
-        })
+    # Totales de TODO el filtro (no sólo de la página que se ve)
+    tot = SalidaItem.objects.filter(salida__in=base_qs.values("pk")).aggregate(
+        kg=Coalesce(Sum("kg"), Decimal("0")),
+        cs6=Coalesce(Sum("cs_6oz"), 0),
+        cs98=Coalesce(Sum("cs_9_8oz"), 0),
+        cs18=Coalesce(Sum("cs_18oz"), 0),
+    )
+    n_empaque = base_qs.filter(destino=DestinoSalida.EMPAQUE).count()
+
+    pagina = _paginar(request, base_qs)
 
     return render(request, "arandano/salidas_list.html", {
-        "filas": filas,
+        "qs_excel": _rango_para_excel(base_qs, desde, hasta, campo_sel),
+        "pagina": pagina,
+        "salidas": pagina.object_list,
         "campos": campos,
         "campo_sel": campo_sel,
-        "total_global": total_global,
+        "desde": desde, "hasta": hasta,
+        "destino_sel": destino_sel,
+        "qs_filtro": qs_filtro,
+        "tot": tot,
+        "n_salidas": pagina.paginator.count,
+        "n_empaque": n_empaque,
     })
+
+
+@login_required
+def entradas_empaque(request):
+    """
+    /arandano/entradas/
+    Cuántas entradas llegaron a empaque y de qué campo.
+
+    Una salida de campo con destino Empaque es una entrada. Las clamshells de
+    esa salida son las que el almacén suma como existencias, así que esta
+    pantalla y el almacén cuentan lo mismo.
+    """
+    campos = Campo.objects.filter(activo=True).order_by("nombre")
+    campo_sel, desde, hasta, qs_filtro = _filtros_comunes(request)
+
+    salidas = list(entradas_queryset(desde=desde, hasta=hasta, campo=campo_sel))
+    por_campo = resumen_por_campo(salidas)
+    tot = totales_entradas(por_campo)
+
+    # Detalle renglón por renglón, que es lo que se exporta
+    detalle = []
+    for s in salidas:
+        for it in s.items.all():
+            detalle.append({
+                "fecha": s.fecha,
+                "campo": s.campo.nombre,
+                "salida_id": s.id,
+                "variedad": it.variedad.nombre,
+                "kg": it.kg or Decimal("0"),
+                "cs_6oz": it.cs_6oz or 0,
+                "cs_9_8oz": it.cs_9_8oz or 0,
+                "cs_18oz": it.cs_18oz or 0,
+            })
+
+    return render(request, "arandano/entradas_empaque.html", {
+        "campos": campos,
+        "campo_sel": campo_sel,
+        "desde": desde, "hasta": hasta,
+        "qs_filtro": qs_filtro,
+        "por_campo": por_campo,
+        "detalle": detalle,
+        "tot": tot,
+    })
+
+
+@login_required
+def entradas_empaque_excel(request):
+    """Excel de las entradas a empaque, con el mismo filtro que la pantalla."""
+    campo_sel, desde, hasta, _qs = _filtros_comunes(request)
+    salidas = list(entradas_queryset(desde=desde, hasta=hasta, campo=campo_sel))
+    por_campo = resumen_por_campo(salidas)
+    tot = totales_entradas(por_campo)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Entradas a empaque"
+
+    thin = Side(style="thin", color="AAAAAA")
+    borde = Border(left=thin, right=thin, top=thin, bottom=thin)
+    th_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    th_fill = PatternFill("solid", fgColor="1E3A5F")
+    centro = Alignment(horizontal="center", vertical="center")
+    der = Alignment(horizontal="right", vertical="center")
+
+    ws.cell(row=1, column=1, value="Entradas a empaque").font = Font(
+        name="Calibri", size=16, bold=True, color="1E3A5F")
+
+    partes = []
+    if campo_sel:
+        partes.append(f"Campo: {campo_sel.nombre}")
+    if desde:
+        partes.append(f"Desde {desde.strftime('%d/%m/%Y')}")
+    if hasta:
+        partes.append(f"Hasta {hasta.strftime('%d/%m/%Y')}")
+    partes.append(f"Generado {localdate().strftime('%d/%m/%Y')}")
+    ws.cell(row=2, column=1, value="  ·  ".join(partes)).font = Font(
+        name="Calibri", size=10, italic=True, color="6D6D6D")
+
+    def _encabezado(fila, titulos):
+        for c, (txt, ancho) in enumerate(titulos, start=1):
+            cell = ws.cell(row=fila, column=c, value=txt)
+            cell.font, cell.fill, cell.alignment, cell.border = th_font, th_fill, centro, borde
+            ws.column_dimensions[cell.column_letter].width = ancho
+
+    # ── Resumen por campo ──
+    r = 4
+    ws.cell(row=r, column=1, value="Resumen por campo").font = Font(
+        name="Calibri", size=13, bold=True, color="225577")
+    r += 1
+    _encabezado(r, [("Campo", 24), ("Entradas", 11), ("Clamshell 6 oz", 15),
+                    ("Clamshell 9.8 oz", 16), ("Clamshell 18 oz", 15),
+                    ("Total clamshells", 17), ("Kg", 13), ("Variedades", 36)])
+    r += 1
+    for f in por_campo:
+        vals = [f["campo"], f["entradas"], f["cs_6oz"], f["cs_9_8oz"], f["cs_18oz"],
+                f["total_cs"], float(f["kg"]), ", ".join(f["variedades"])]
+        for c, v in enumerate(vals, start=1):
+            cell = ws.cell(row=r, column=c, value=v)
+            cell.border = borde
+            if c in (2, 3, 4, 5, 6):
+                cell.alignment = der
+            elif c == 7:
+                cell.number_format = "#,##0.00"
+                cell.alignment = der
+        r += 1
+
+    for c, v in enumerate(["TOTAL", tot["entradas"], tot["cs_6oz"], tot["cs_9_8oz"],
+                           tot["cs_18oz"], tot["total_cs"], float(tot["kg"]), ""],
+                          start=1):
+        cell = ws.cell(row=r, column=c, value=v)
+        cell.font = Font(bold=True)
+        cell.border = borde
+        if c in (2, 3, 4, 5, 6):
+            cell.alignment = der
+        elif c == 7:
+            cell.number_format = "#,##0.00"
+            cell.alignment = der
+    r += 3
+
+    # ── Detalle ──
+    ws.cell(row=r, column=1, value="Detalle").font = Font(
+        name="Calibri", size=13, bold=True, color="225577")
+    r += 1
+    _encabezado(r, [("Fecha", 13), ("Campo", 22), ("Variedad", 22), ("Kg", 13),
+                    ("Clamshell 6 oz", 15), ("Clamshell 9.8 oz", 16),
+                    ("Clamshell 18 oz", 15), ("Salida", 10)])
+    r += 1
+    for s in salidas:
+        for it in s.items.all():
+            vals = [s.fecha, s.campo.nombre, it.variedad.nombre, float(it.kg or 0),
+                    it.cs_6oz or 0, it.cs_9_8oz or 0, it.cs_18oz or 0, s.id]
+            for c, v in enumerate(vals, start=1):
+                cell = ws.cell(row=r, column=c, value=v)
+                cell.border = borde
+                if c == 1:
+                    cell.number_format = "dd/mm/yyyy"
+                    cell.alignment = centro
+                elif c == 4:
+                    cell.number_format = "#,##0.00000"
+                    cell.alignment = der
+                elif c in (5, 6, 7, 8):
+                    cell.alignment = der
+            r += 1
+
+    if not salidas:
+        ws.cell(row=r, column=1, value="No hay entradas en el periodo.").font = Font(
+            italic=True, color="9CA3AF")
+
+    ws.freeze_panes = "A6"
+
+    out = BytesIO()
+    wb.save(out)
+    out.seek(0)
+
+    nombre = "entradas_empaque"
+    if campo_sel:
+        nombre += f"_{slugify(campo_sel.nombre)}"
+    nombre += f"_{localdate().isoformat()}.xlsx"
+
+    resp = HttpResponse(
+        out.read(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    return resp
 
 
 @login_required
@@ -363,29 +602,11 @@ def salidas_create(request):
 
                 # 4) Registrar ENTRADA (IN) al almacén de empaques por SKU (una vez por salida)
                 if is_empaque:
-                    from empaques.models import InventoryItem, InventoryMovement
-
-                    def _in_sku(sku: str, qty: int):
-                        if qty <= 0:
-                            return
-                        item = InventoryItem.objects.filter(sku=sku).first()
-                        if not item:
-                            raise InventoryItem.DoesNotExist(
-                                f"No existe InventoryItem con sku={sku}. Crea ese artículo en Almacén."
-                            )
-                        InventoryMovement.objects.create(
-                            item=item,
-                            date=salida_dia.fecha,
-                            type="IN",
-                            quantity=Decimal(qty),
-                            reference=f"Salida Campo→Empaque (Salida {salida_dia.id})",
-                            notes=(salida_dia.notas or ""),
-                            created_by=request.user if request.user.is_authenticated else None,
-                        )
-
-                    _in_sku("AR-CS6",  tot_cs6)
-                    _in_sku("AR-CS98", tot_cs98)
-                    _in_sku("AR-CS18", tot_cs18) 
+                    registrar_entrada_almacen(
+                        salida_dia,
+                        tot_cs6, tot_cs98, tot_cs18,
+                        usuario=request.user if request.user.is_authenticated else None,
+                    )
 
 
             messages.success(request, "Salida registrada correctamente.")
@@ -567,7 +788,7 @@ def produccion_create(request):
                             cs_18oz=int(cs18),
                         )
 
-                        # 👉 Apunta al ledger (entrada positiva en CAMPO)
+                        # ðŸ‘‰ Apunta al ledger (entrada positiva en CAMPO)
                         post_ledger(
                             scope=ScopeInv.CAMPO,
                             fecha=produccion.fecha,
@@ -625,163 +846,105 @@ from decimal import Decimal, ROUND_HALF_UP
 @login_required
 def produccion_list(request):
     """
-    Lista de producción:
-    - Filtro por campo opcional (?campo=<id> o 'all')
-    - Totales por campo = Entradas (ProduccionItem.kg) - Salidas (SalidaItem.kg)
-    - Además construye 'filas' con totales por día para la tabla inferior.
+    /arandano/
+    Producción por día. Antes recorría TODO el historial dos veces en Python
+    para sacar los totales; ahora filtra por fecha, pagina y deja las sumas a
+    la base de datos.
     """
-    from decimal import Decimal, ROUND_HALF_UP
-    from django.db.models import Prefetch
-    from .utils_inv import stock_por_campo, ScopeInv
-
-    Q2 = Decimal('0.00001') 
-    def q2(x):
-        if x is None:
-            x = Decimal('0')
-        if not isinstance(x, Decimal):
-            x = Decimal(str(x))
-        return x.quantize(Q2, rounding=ROUND_HALF_UP)
-    
-    # --- resolver campo_sel desde ?campo= ---
-    campo_param = request.GET.get("campo")  # 'all' | None | '<id>'
-    campo_sel = None
-    if campo_param and campo_param != "all":
-        try:
-            campo_sel = Campo.objects.get(pk=int(campo_param))
-        except (ValueError, Campo.DoesNotExist):
-            campo_sel = None  # fallback
-
-    # --- stock de inventario (si tienes util) ---
-    stock_campo = None
-    if campo_sel:
-        # Si tu helper acepta hasta=None, deja así:
-        stock_campo = stock_por_campo(campo=campo_sel, hasta_fecha=None)
-
     campos = Campo.objects.filter(activo=True).order_by("nombre")
+    campo_sel, desde, hasta, qs_filtro = _filtros_comunes(request)
 
-    
-
-    # Filtro de campo
-    campo_param = request.GET.get("campo")
-    campo_sel = None
-    if campo_param and campo_param != "all":
-        try:
-            campo_sel = Campo.objects.get(pk=int(campo_param))
-        except Exception:
-            campo_sel = None
-
-    # -------- Producciones (tabla inferior) --------
-    qs = (
-        ProduccionDia.objects
-        .select_related("campo")
-        .prefetch_related(Prefetch("items", queryset=ProduccionItem.objects.select_related("variedad")))
-        .order_by("-fecha", "-id")
-    )
+    qs = (ProduccionDia.objects
+          .select_related("campo")
+          .prefetch_related(
+              Prefetch("items",
+                       queryset=ProduccionItem.objects.select_related("variedad")
+                                                      .order_by("variedad__nombre"))
+          )
+          .annotate(kg_total=Coalesce(Sum("items__kg"), Decimal("0")))
+          .order_by("-fecha", "-id"))
     if campo_sel:
         qs = qs.filter(campo=campo_sel)
+    if desde:
+        qs = qs.filter(fecha__gte=desde)
+    if hasta:
+        qs = qs.filter(fecha__lte=hasta)
 
-    # Construye filas con totales por producción (para usar en template si quieres)
+    # Cada fila ya trae su total; rezaga y empacado se derivan sin más consultas
+    pagina = _paginar(request, qs)
     filas = []
-    for p in qs:
-        total = q2(sum(Decimal(str(it.kg or 0)) for it in p.items.all()))
-        rezaga = q2(getattr(p, "rezaga_kg", 0))
-        empacado = q2(max(total - rezaga, Decimal('0')))
-        porc = q2((rezaga * Decimal('100') / total) if total > 0 else Decimal('0'))
-        filas.append({
-            "obj": p,
-            "total": total,
-            "rezaga": rezaga,
-            "empacado": empacado,
-            "porc": porc,
-        })
+    for p in pagina.object_list:
+        total = Decimal(p.kg_total or 0)
+        rezaga = Decimal(p.rezaga_kg or 0)
+        empacado = max(total - rezaga, Decimal("0"))
+        porc = (rezaga * 100 / total) if total > 0 else Decimal("0")
+        filas.append({"obj": p, "total": total, "rezaga": rezaga,
+                      "empacado": empacado, "porc": porc})
 
-    # -------- Totales capturados (arriba): producido / salidas / neto por campo --------
-    tot_prod_por_campo = defaultdict(lambda: Decimal('0'))
-    tot_sal_por_campo = defaultdict(lambda: Decimal('0'))
+    # ── Totales por campo, de todo el filtro (una consulta cada uno) ──
+    ids = qs.values("pk")
+    prod_campo = (ProduccionItem.objects
+                  .filter(produccion__in=ids)
+                  .values("produccion__campo__nombre")
+                  .annotate(kg=Coalesce(Sum("kg"), Decimal("0"))))
 
-    # Entradas
-    for p in qs:
-        total_dia = sum(Decimal(str(it.kg or 0)) for it in p.items.all())
-        tot_prod_por_campo[p.campo.nombre] += q2(total_dia)
-
-    # Salidas (respeta filtro)
-    salidas_qs = (
-        SalidaDia.objects
-        .select_related("campo")
-        .prefetch_related(Prefetch("items", queryset=SalidaItem.objects.select_related("variedad")))
-    )
+    sal_qs = SalidaDia.objects.all()
     if campo_sel:
-        salidas_qs = salidas_qs.filter(campo=campo_sel)
+        sal_qs = sal_qs.filter(campo=campo_sel)
+    if desde:
+        sal_qs = sal_qs.filter(fecha__gte=desde)
+    if hasta:
+        sal_qs = sal_qs.filter(fecha__lte=hasta)
+    sal_campo = (SalidaItem.objects
+                 .filter(salida__in=sal_qs.values("pk"))
+                 .values("salida__campo__nombre")
+                 .annotate(kg=Coalesce(Sum("kg"), Decimal("0"))))
 
-    for s in salidas_qs:
-        total_salida = sum(Decimal(str(it.kg or 0)) for it in s.items.all())
-        tot_sal_por_campo[s.campo.nombre] += q2(total_salida)
+    prod_map = {r["produccion__campo__nombre"]: Decimal(r["kg"] or 0) for r in prod_campo}
+    sal_map = {r["salida__campo__nombre"]: Decimal(r["kg"] or 0) for r in sal_campo}
 
-    # Tabla de totales por campo
-    nombres_campos = sorted({*tot_prod_por_campo.keys(), *tot_sal_por_campo.keys()})
     tabla_totales = []
-    total_prod_general = Decimal('0')
-    total_sal_general = Decimal('0')
-
-    for nombre in nombres_campos:
-        prod = q2(tot_prod_por_campo.get(nombre, Decimal('0')))
-        sal = q2(tot_sal_por_campo.get(nombre, Decimal('0')))
-        neto = q2(prod - sal)
-        tabla_totales.append({
-            "campo": nombre,
-            "producido": prod,
-            "salidas": sal,
-            "neto": neto,
-        })
+    total_prod_general = total_sal_general = Decimal("0")
+    for nombre in sorted(set(prod_map) | set(sal_map)):
+        prod = prod_map.get(nombre, Decimal("0"))
+        sal = sal_map.get(nombre, Decimal("0"))
+        tabla_totales.append({"campo": nombre, "producido": prod,
+                              "salidas": sal, "neto": prod - sal})
         total_prod_general += prod
         total_sal_general += sal
 
-    total_neto_general = q2(total_prod_general - total_sal_general)
+    # ── Inventario por variedad (producido − salidas) ──
+    prod_var = (ProduccionItem.objects
+                .filter(produccion__in=ids)
+                .values("variedad__nombre")
+                .annotate(kg=Coalesce(Sum("kg"), Decimal("0"))))
+    sal_var = (SalidaItem.objects
+               .filter(salida__in=sal_qs.values("pk"))
+               .values("variedad__nombre")
+               .annotate(kg=Coalesce(Sum("kg"), Decimal("0"))))
+    pv = {r["variedad__nombre"]: Decimal(r["kg"] or 0) for r in prod_var}
+    sv = {r["variedad__nombre"]: Decimal(r["kg"] or 0) for r in sal_var}
 
-    # ===== NUEVO: Inventario por variedad =====
-    # Producido por variedad
-    prod_items = ProduccionItem.objects.select_related("variedad", "produccion", "produccion__campo")
-    if campo_sel:
-        prod_items = prod_items.filter(produccion__campo=campo_sel)
-    prod_agg = (
-        prod_items.values("variedad__nombre")
-                  .annotate(kg_total=Sum("kg"))
-    )
-    prod_map = {row["variedad__nombre"]: Decimal(row["kg_total"] or 0) for row in prod_agg}
-
-    # Salidas por variedad
-    sal_items = SalidaItem.objects.select_related("variedad", "salida", "salida__campo")
-    if campo_sel:
-        sal_items = sal_items.filter(salida__campo=campo_sel)
-    sal_agg = (
-        sal_items.values("variedad__nombre")
-                 .annotate(kg_total=Sum("kg"))
-    )
-    sal_map = {row["variedad__nombre"]: Decimal(row["kg_total"] or 0) for row in sal_agg}
-
-    # Stock = producido - salidas
-    var_nombres = sorted(set(prod_map.keys()) | set(sal_map.keys()))
     inventario_variedades = []
-    total_stock_general = Decimal('0')
-    for vn in var_nombres:
-        stock = q2(prod_map.get(vn, Decimal('0')) - sal_map.get(vn, Decimal('0')))
+    total_stock_general = Decimal("0")
+    for vn in sorted(set(pv) | set(sv)):
+        stock = pv.get(vn, Decimal("0")) - sv.get(vn, Decimal("0"))
         inventario_variedades.append({"variedad": vn, "stock": stock})
         total_stock_general += stock
 
-
-        
-
-
-    # Render
     return render(request, "arandano/produccion_list.html", {
+        "qs_excel": _rango_para_excel(qs, desde, hasta, campo_sel),
         "campos": campos,
         "campo_sel": campo_sel,
-        "producciones": qs,   # por si tu template aún usa este queryset
-        "filas": filas,       # si prefieres mostrar totales pre-calculados por fila
+        "desde": desde, "hasta": hasta,
+        "qs_filtro": qs_filtro,
+        "pagina": pagina,
+        "filas": filas,
+        "n_dias": pagina.paginator.count,
         "tabla_totales": tabla_totales,
         "total_prod_general": total_prod_general,
         "total_sal_general": total_sal_general,
-        "total_neto_general": total_neto_general,
+        "total_neto_general": total_prod_general - total_sal_general,
         "inventario_variedades": inventario_variedades,
         "total_stock_general": total_stock_general,
     })
@@ -1307,7 +1470,7 @@ def arandano_produccion_excel_rango(request):
     for campo, registros in por_campo.items():
         crear_hoja_campo(campo, registros)
 
-    # Hoja “Totales” (solo si es general)
+    # Hoja "Totales" (solo si es general)
     if not campo_sel:
         ws = wb.create_sheet(title="Totales")
         ws.cell(row=1, column=1,
@@ -1612,7 +1775,7 @@ def salidas_excel_inventario(request):
         regs_sal = por_campo_sal.get(campo, [])
         hoja_campo(campo, regs_ent, regs_sal)
 
-    # Hoja “Totales” si es general
+    # Hoja "Totales" (solo si es general)
     if not campo_sel:
         ws = wb.create_sheet(title="Totales")
         ws.cell(row=1, column=1,

@@ -1,301 +1,191 @@
-{% load static %}
-<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Registrar salida – Arándano</title>
-  <style>
-      .stock-box {
-    margin-top: 6px;
-    padding: 7px 8px;
-    border: 1px solid #dbeafe;
-    background: #eff6ff;
-    color: #1e3a8a;
-    border-radius: 8px;
-    font-size: 12px;
-    line-height: 1.45;
-  }
-  .stock-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(60px, 1fr));
-    gap: 6px;
-    margin-top: 4px;
-  }
-  .stock-pill {
-    background: #fff;
-    border: 1px solid #bfdbfe;
-    border-radius: 6px;
-    padding: 3px 5px;
-    text-align: center;
-  }
-    :root {
-      --pri:#225577;
-      --ink:#111827;
-      --mut:#6b7280;
-      --bd:#e5e7eb;
-      --ok:#065f46;
-      --err:#b91c1c;
-      --bg:#ffffff;
-      --card:#f8fafc;
-      --zebra:#f9fafb;
+{% extends "arandano/base_arandano.html" %}
+
+{% block titulo %}Nueva salida{% endblock %}
+{% block nav_sal %}active{% endblock %}
+
+{% block estilos %}
+    .form-card { background:#fff; border:1px solid #e5e7eb; border-radius:14px;
+                 box-shadow:0 2px 8px rgba(0,0,0,.06); margin-bottom:18px; overflow:hidden; }
+    .form-card h2 { margin:0; padding:14px 20px; font-size:14px; font-weight:700;
+                    color:#fff; background:#1e3a5f; letter-spacing:.3px; }
+    .form-card .inner { padding:20px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:16px; }
+    .campo label { display:block; font-size:11px; font-weight:700; color:#6b7280;
+                   margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px; }
+    .campo input, .campo select, .campo textarea {
+      width:100%; box-sizing:border-box; padding:9px 11px; border:1.5px solid #e5e7eb;
+      border-radius:7px; font-size:13px; font-family:inherit; color:#111827;
+      background:#fafafa; outline:none;
     }
-    * { box-sizing: border-box; }
-    html, body { background: var(--bg); color: var(--ink); font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; }
-    body { margin: 24px; }
-    .wrap { max-width: 980px; margin: 0 auto; }
+    .campo select { height:40px; line-height:38px; padding:0 32px 0 11px;
+      -webkit-appearance:none; -moz-appearance:none; appearance:none;
+      background-color:#fafafa;
+      background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236b7280' d='M1.4 0 6 4.6 10.6 0 12 1.4 6 7.4 0 1.4z'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 11px center; }
+    .campo input:focus, .campo select:focus, .campo textarea:focus {
+      border-color:#1e3a5f; background-color:#fff; }
+    .campo .err { color:#b91c1c; font-size:12px; margin-top:4px; font-weight:600; }
+    .aviso { background:#dbeafe; color:#1e40af; border-radius:9px; padding:11px 15px;
+             font-size:13px; font-weight:600; margin:0 0 16px; }
+    .tabla-captura td input { width:100%; text-align:right; padding:8px 10px;
+      border:1.5px solid #e5e7eb; border-radius:7px; font-size:13px;
+      background:#fafafa; outline:none; }
+    .tabla-captura td input:focus { border-color:#1e3a5f; background:#fff; }
+    .tabla-captura td .err { color:#b91c1c; font-size:11px; margin-top:3px;
+                             font-weight:600; text-align:right; }
+    .disp { font-size:11px; color:#15803d; font-weight:700; margin-top:3px;
+            text-align:right; white-space:nowrap; }
+    .disp.cero { color:#9ca3af; }
+    .acciones { display:flex; gap:10px; justify-content:flex-end; }
+{% endblock %}
 
-    h1 { margin: 0 0 14px 0; font-weight: 700; letter-spacing: .2px; }
+{% block contenido %}
 
-    /* Mensajes */
-    .flash { margin:10px 0; padding:10px 12px; border-radius:10px; }
-    .flash.ok  { background:#ecfdf5; border:1px solid #a7f3d0; color:var(--ok); }
-    .flash.err { background:#fef2f2; border:1px solid #fecaca; color:var(--err); }
-
-    /* Card */
-    .card {
-      border:1px solid var(--bd);
-      border-radius:12px;
-      background: var(--card);
-      padding:14px;
-      margin-top:14px;
-    }
-
-    /* Cabecera */
-    .grid { display:grid; grid-template-columns: 180px 1fr; gap: 12px; align-items:center; }
-    label { font-weight:600; color:var(--ink); }
-    input[type="date"], select, input[type="number"], textarea {
-      width:100%; padding:8px 10px; border:1px solid var(--bd); border-radius:8px; font-size:14px; background:#fff;
-    }
-    textarea { min-height: 72px; }
-    .field-error { color:var(--err); font-size:12px; margin-top:4px; }
-    .help { color:var(--mut); font-size:12px; margin-top:6px; }
-
-    /* Tabla formset */
-    .table-wrap { overflow:auto; border:1px solid var(--bd); border-radius:10px; background:#fff; }
-    table { width:100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
-    colgroup col.var   { width: 40%; }
-    colgroup col.kg    { width: 20%; }
-    colgroup col.cs6   { width: 13%; }
-    colgroup col.cs98  { width: 13%; }
-    colgroup col.cs18  { width: 14%; }
-
-    thead th {
-      position: sticky; top: 0;
-      background: var(--pri); color:#fff; text-align:left; font-weight:700;
-      border-bottom:1px solid var(--bd);
-      padding:10px 12px;
-      white-space: nowrap;
-    }
-    tbody td { border-top:1px solid var(--bd); padding:10px 12px; vertical-align: middle; background:#fff; }
-    tbody tr:nth-child(odd) td { background: var(--zebra); }
-
-    /* Inputs dentro de celdas */
-    .cell { display:flex; align-items:center; gap:8px; }
-    /* Sin filtros: alineo vía selectores genéricos */
-    td:nth-child(2) input[type="number"],
-    td:nth-child(3) input[type="number"],
-    td:nth-child(4) input[type="number"],
-    td:nth-child(5) input[type="number"] { text-align:right; }
-
-    select { max-width: 100%; }
-
-    /* Errores por fila */
-    .row-error { color:var(--err); font-size:12px; margin-top:6px; }
-
-    /* Acciones */
-    .actions { margin-top: 16px; display:flex; gap: 10px; flex-wrap: wrap; }
-    .btn { padding: 10px 14px; border-radius: 10px; border:1px solid var(--pri); background: var(--pri); color:#fff; text-decoration:none; cursor:pointer; display:inline-flex; align-items:center; gap:8px; }
-    .btn.secondary { background:#fff; color:var(--pri); }
-    .muted { color: var(--mut); }
-  </style>
-</head>
-<body>
-<div class="wrap">
-  <h1>Registrar salida – Arándano</h1>
-
-  {% if messages %}
-    {% for m in messages %}
-      <div class="flash {% if m.tags == 'error' %}err{% else %}ok{% endif %}">{{ m }}</div>
-    {% endfor %}
-  {% endif %}
-
+  <div class="top-bar">
+    <div>
+      <h1 class="page-title">Nueva salida</h1>
+      <p class="page-sub">
+        Si el destino es Empaque, las clamshells entran automáticamente
+        al almacén a nombre de este campo.
+      </p>
+    </div>
+    <a href="{% url 'arandano:salidas_list' %}" class="btn btn-gray">← Volver</a>
+  </div>
 
   <form method="post" novalidate>
     {% csrf_token %}
 
-    <!-- Cabecera -->
-    <div class="card">
-      <div class="grid" style="row-gap: 14px;">
-        <label for="{{ form.fecha.id_for_label }}">Fecha</label>
-        <div>
-          {{ form.fecha }}
-          {% if form.fecha.errors %}<div class="field-error">{{ form.fecha.errors|striptags }}</div>{% endif %}
-        </div>
-
-        <label for="{{ form.campo.id_for_label }}">Campo</label>
-        <div>
-          {{ form.campo }}
-          {% if form.campo.errors %}<div class="field-error">{{ form.campo.errors|striptags }}</div>{% endif %}
-        </div>
-
-        <label for="{{ form.notas.id_for_label }}">Notas</label>
-        <div>
-          {{ form.notas }}
-          {% if form.notas.errors %}<div class="field-error">{{ form.notas.errors|striptags }}</div>{% endif %}
-          <div class="help">Opcional: destino o motivo de la salida.</div>
+    <div class="form-card">
+      <h2>Datos de la salida</h2>
+      <div class="inner">
+        <div class="grid">
+          <div class="campo">
+            <label for="{{ form.fecha.id_for_label }}">Fecha</label>
+            {{ form.fecha }}
+            {% if form.fecha.errors %}<div class="err">{{ form.fecha.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="campo">
+            <label for="{{ form.campo.id_for_label }}">Campo</label>
+            {{ form.campo }}
+            {% if form.campo.errors %}<div class="err">{{ form.campo.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="campo">
+            <label for="{{ form.destino.id_for_label }}">Destino</label>
+            {{ form.destino }}
+            {% if form.destino.errors %}<div class="err">{{ form.destino.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="campo" id="row-destino-detalle">
+            <label for="{{ form.destino_detalle.id_for_label }}">¿Cuál destino?</label>
+            {{ form.destino_detalle }}
+            {% if form.destino_detalle.errors %}<div class="err">{{ form.destino_detalle.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="campo">
+            <label for="{{ form.notas.id_for_label }}">Notas</label>
+            {{ form.notas }}
+            {% if form.notas.errors %}<div class="err">{{ form.notas.errors|striptags }}</div>{% endif %}
+          </div>
         </div>
       </div>
     </div>
-    <label for="{{ form.destino.id_for_label }}">Destino</label>
-<div>
-  {{ form.destino }}
-  {% if form.destino.errors %}
-    <div class="field-error">{{ form.destino.errors|striptags }}</div>
-  {% endif %}
-</div>
 
-<div id="row-destino-detalle" style="display:none;">
-  <label for="{{ form.destino_detalle.id_for_label }}">¿A dónde?</label>
-  <div>
-    {{ form.destino_detalle }}
-    {% if form.destino_detalle.errors %}
-      <div class="field-error">{{ form.destino_detalle.errors|striptags }}</div>
-    {% endif %}
-    <div class="help">Solo si elegiste “Otro destino”.</div>
-  </div>
-</div>
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-  const sel = document.getElementById("{{ form.destino.id_for_label }}");
-  const row = document.getElementById("row-destino-detalle");
-
-  function toggle() {
-    if (!sel || !row) return;
-    row.style.display = (sel.value === "OTRO") ? "grid" : "none";
-  }
-
-  if (sel) sel.addEventListener("change", toggle);
-  toggle();
-});
-</script>
-
-    <!-- Renglones -->
-    <div class="card">
-      <h3 style="margin:0 0 8px 0;">Renglones de salida</h3>
-      <div class="help">Las cantidades no pueden exceder el stock disponible (Producido − Salidas) hasta la fecha seleccionada.</div>
-
+    <div class="form-card">
+      <h2>Renglones de salida{% if campo_actual %} · {{ campo_actual.nombre }}{% endif %}</h2>
+      <div class="inner" style="padding-bottom:0;">
+        <p class="aviso">
+          No se puede sacar más de lo disponible (producido − salidas) hasta la fecha elegida.
+          Abajo de cada casilla se indica cuánto queda.
+        </p>
+      </div>
       {{ formset.management_form }}
-
-      <div class="table-wrap" style="margin-top:10px;">
-        <table>
-          <colgroup>
-            <col class="var">
-            <col class="kg">
-            <col class="cs6">
-            <col class="cs98">
-            <col class="cs18">
-          </colgroup>
+      <div class="table-card" style="box-shadow:none; border:none; margin:0; border-radius:0;">
+        <table class="tabla-captura">
           <thead>
             <tr>
-              <th>Variedad</th>
-              <th class="num">Kg</th>
-              <th class="num">6&nbsp;oz</th>
-              <th class="num">9.8&nbsp;oz</th>
-              <th class="num">18&nbsp;oz</th>
+              <th style="width:28%;">Variedad</th>
+              <th class="num" style="width:18%;">Kg</th>
+              <th class="num" style="width:18%;">Clamshell 6 oz</th>
+              <th class="num" style="width:18%;">Clamshell 9.8 oz</th>
+              <th class="num" style="width:18%;">Clamshell 18 oz</th>
             </tr>
           </thead>
           <tbody>
             {% for f in formset.forms %}
               <tr>
-                <<td>
-                  <div class="cell">
-                    {{ f.variedad }}
-                  </div>
-
-                  <div class="stock-box">
-                    <b>Stock disponible</b>
-                    <div class="stock-grid">
-                      <div class="stock-pill">Kg<br><b>{{ f.stock_info.kg|floatformat:2 }}</b></div>
-                      <div class="stock-pill">6 oz<br><b>{{ f.stock_info.cs6 }}</b></div>
-                      <div class="stock-pill">9.8 oz<br><b>{{ f.stock_info.cs98 }}</b></div>
-                      <div class="stock-pill">18 oz<br><b>{{ f.stock_info.cs18 }}</b></div>
-                    </div>
-                  </div>
-
-                  {% if f.variedad.errors %}
-                    <div class="row-error">{{ f.variedad.errors|striptags }}</div>
-                  {% endif %}
-                </td>
-
                 <td>
-                  <div class="cell">
-                    {{ f.kg }}
-                  </div>
-                  {% if f.kg.errors %}<div class="row-error">{{ f.kg.errors|striptags }}</div>{% endif %}
+                  {{ f.variedad }}
+                  {% if f.variedad.errors %}<div class="err">{{ f.variedad.errors|striptags }}</div>{% endif %}
                 </td>
-
                 <td>
-                  <div class="cell">
-                    {{ f.cs_6oz }}
+                  {{ f.kg }}
+                  {% if f.kg.errors %}<div class="err">{{ f.kg.errors|striptags }}</div>{% endif %}
+                  <div class="disp {% if not f.stock_info.kg %}cero{% endif %}">
+                    disp. {{ f.stock_info.kg|floatformat:2 }}
                   </div>
-                  {% if f.cs_6oz.errors %}<div class="row-error">{{ f.cs_6oz.errors|striptags }}</div>{% endif %}
                 </td>
-
                 <td>
-                  <div class="cell">
-                    {{ f.cs_9_8oz }}
+                  {{ f.cs_6oz }}
+                  {% if f.cs_6oz.errors %}<div class="err">{{ f.cs_6oz.errors|striptags }}</div>{% endif %}
+                  <div class="disp {% if not f.stock_info.cs6 %}cero{% endif %}">
+                    disp. {{ f.stock_info.cs6 }}
                   </div>
-                  {% if f.cs_9_8oz.errors %}<div class="row-error">{{ f.cs_9_8oz.errors|striptags }}</div>{% endif %}
                 </td>
-
                 <td>
-                  <div class="cell">
-                    {{ f.cs_18oz }}
+                  {{ f.cs_9_8oz }}
+                  {% if f.cs_9_8oz.errors %}<div class="err">{{ f.cs_9_8oz.errors|striptags }}</div>{% endif %}
+                  <div class="disp {% if not f.stock_info.cs98 %}cero{% endif %}">
+                    disp. {{ f.stock_info.cs98 }}
                   </div>
-                  {% if f.cs_18oz.errors %}<div class="row-error">{{ f.cs_18oz.errors|striptags }}</div>{% endif %}
+                </td>
+                <td>
+                  {{ f.cs_18oz }}
+                  {% if f.cs_18oz.errors %}<div class="err">{{ f.cs_18oz.errors|striptags }}</div>{% endif %}
+                  <div class="disp {% if not f.stock_info.cs18 %}cero{% endif %}">
+                    disp. {{ f.stock_info.cs18 }}
+                  </div>
                 </td>
               </tr>
             {% empty %}
-              <tr><td colspan="5"><em class="muted">No hay variedades activas para este campo.</em></td></tr>
+              <tr><td colspan="5" class="empty">
+                Elige un campo arriba para ver sus variedades.
+              </td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
     </div>
 
-    <div class="actions">
-      <button type="submit" class="btn">Guardar salida</button>
-      <a class="btn secondary" href="{% url 'arandano:salidas_list' %}{% if campo_actual %}?campo={{ campo_actual.id }}{% endif %}">Cancelar</a>
+    <div class="acciones">
+      <a href="{% url 'arandano:salidas_list' %}" class="btn btn-gray">Cancelar</a>
+      <button type="submit" class="btn btn-primary">Guardar salida</button>
     </div>
   </form>
-</div>
+
+{% endblock %}
+
+{% block scripts %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-  const campo = document.getElementById("{{ form.campo.id_for_label }}");
-  const fecha = document.getElementById("{{ form.fecha.id_for_label }}");
+  // "¿Cuál destino?" solo aplica cuando el destino es OTRO
+  var sel = document.getElementById("{{ form.destino.id_for_label }}");
+  var row = document.getElementById("row-destino-detalle");
+  function toggleDetalle() {
+    if (!sel || !row) return;
+    row.style.display = (sel.value === "OTRO") ? "" : "none";
+  }
+  if (sel) sel.addEventListener("change", toggleDetalle);
+  toggleDetalle();
 
-  function reloadWithFilters() {
-    const params = new URLSearchParams(window.location.search);
-
-    if (campo && campo.value) {
-      params.set("campo", campo.value);
-    }
-
-    if (fecha && fecha.value) {
-      params.set("fecha", fecha.value);
-    }
-
+  // Campo y fecha recargan la página para recalcular el stock disponible
+  var campo = document.getElementById("{{ form.campo.id_for_label }}");
+  var fecha = document.getElementById("{{ form.fecha.id_for_label }}");
+  function recargar() {
+    var params = new URLSearchParams(window.location.search);
+    if (campo && campo.value) params.set("campo", campo.value);
+    if (fecha && fecha.value) params.set("fecha", fecha.value);
     window.location.href = window.location.pathname + "?" + params.toString();
   }
-  if (campo) {
-    campo.addEventListener("change", reloadWithFilters);
-  }
-
-  if (fecha) {
-    fecha.addEventListener("change", reloadWithFilters);
-  }
+  if (campo) campo.addEventListener("change", recargar);
+  if (fecha) fecha.addEventListener("change", recargar);
 });
 </script>
-</body>
-</html>
+{% endblock %}
