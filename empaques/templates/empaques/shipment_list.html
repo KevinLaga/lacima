@@ -222,6 +222,15 @@
 <!-- ── Body ── -->
 <div class="page-body">
 
+  {% if messages %}
+    {% for msg in messages %}
+      <div style="background:{% if msg.tags == 'warning' %}#fef3c7;color:#78350f{% elif msg.tags == 'error' %}#fee2e2;color:#7f1d1d{% else %}#dcfce7;color:#14532d{% endif %};
+                  border-radius:8px; padding:12px 16px; margin:0 0 16px; font-weight:500;">
+        {{ msg }}
+      </div>
+    {% endfor %}
+  {% endif %}
+
   <!-- Top bar -->
   <div class="top-bar">
     <h1 class="page-title">Embarques registrados</h1>

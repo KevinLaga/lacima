@@ -2494,6 +2494,11 @@ def shipment_create(request):
                 formset.instance = shipment
                 formset.save()
 
+            # Avisa (sin bloquear) si el embarque dejó clamshells en negativo
+            from .clamshells import avisos_stock_negativo
+            for aviso in avisos_stock_negativo(shipment):
+                messages.warning(request, aviso)
+
             return redirect('shipment_list')
 
         # Si hay errores, generamos un nuevo token

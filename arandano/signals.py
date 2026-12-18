@@ -106,3 +106,23 @@ def salidadia_to_mov(sender, instance: SalidaDia, created, **kwargs):
 @receiver(post_delete, sender=SalidaDia)
 def salidadia_del(sender, instance, **kwargs):
     _delete_movs_for(instance)
+
+# ========== Almacén de empaque (clamshells) ==========
+# Las entradas de clamshells al almacén se mantienen iguales a la salida pase lo
+# que pase con ella: captura en pantalla, edición o alta en el admin, cambio de
+# destino o borrado. Antes sólo la pantalla de Salidas las creaba, y una salida
+# capturada o corregida por otro lado dejaba el almacén descuadrado.
+from .almacen_link import programar_sincronizacion  # noqa: E402
+
+
+@receiver(post_save, sender=SalidaDia)
+@receiver(post_delete, sender=SalidaDia)
+def salidadia_sync_almacen(sender, instance: SalidaDia, **kwargs):
+    programar_sincronizacion(instance.pk)
+
+
+@receiver(post_save, sender=SalidaItem)
+@receiver(post_delete, sender=SalidaItem)
+def salidaitem_sync_almacen(sender, instance: SalidaItem, **kwargs):
+    if instance.salida_id:
+        programar_sincronizacion(instance.salida_id)
