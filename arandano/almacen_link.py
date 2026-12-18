@@ -57,39 +57,117 @@ def _articulo(sku: str, nombre: str):
     return item
 
 
-def registrar_entrada_almacen(salida: SalidaDia, cs6: int, cs98: int, cs18: int,
-                              usuario=None) -> int:
-    """
-    Suma al almacén las clamshells de una salida con destino Empaque.
+# Referencias que ha usado el sistema para las entradas de campo. La primera es
+# la de antes del 16 de diciembre de 2026; se reconocen las dos para no duplicar
+# entradas viejas al sincronizar.
+_PREFIJOS_REFERENCIA = (REF_PREFIJO, "Salida Campo→Empaque")
 
-    Devuelve cuántos movimientos se crearon (uno por tamaño con cantidad > 0).
-    """
+
+def movimientos_de_salida(salida_id: int):
+    """Movimientos de ENTRADA del almacén que pertenecen a una salida."""
+    from django.db.models import Q
+
     from empaques.models import InventoryMovement
 
-    cantidades = {"cs_6oz": int(cs6 or 0),
-                  "cs_9_8oz": int(cs98 or 0),
-                  "cs_18oz": int(cs18 or 0)}
+    por_prefijo = Q()
+    for p in _PREFIJOS_REFERENCIA:
+        por_prefijo |= Q(reference__startswith=p)
+    return (InventoryMovement.objects
+            .filter(type="IN",
+                    item__sku__in=[sku for _, sku, _ in SKUS_CLAMSHELL],
+                    reference__endswith=f"(Salida {salida_id})")
+            .filter(por_prefijo)
+            .select_related("item"))
 
-    referencia = referencia_entrada(salida)
-    notas = (salida.notas or "").strip()
-    creados = 0
 
-    for campo_cs, sku, nombre in SKUS_CLAMSHELL:
-        qty = cantidades[campo_cs]
+def clamshells_esperadas(salida: SalidaDia | None) -> dict[str, int]:
+    """
+    Cuántas clamshells de cada SKU debería haber sumado la salida al almacén.
+
+    Sólo cuenta si el destino es Empaque; cualquier otro destino da cero.
+    """
+    esperado = {sku: 0 for _, sku, _ in SKUS_CLAMSHELL}
+    if salida is None or salida.destino != DestinoSalida.EMPAQUE:
+        return esperado
+    for it in salida.items.all():
+        for campo_cs, sku, _ in SKUS_CLAMSHELL:
+            esperado[sku] += int(getattr(it, campo_cs) or 0)
+    return esperado
+
+
+def sincronizar_entrada_almacen(salida_id: int, usuario=None, aplicar=True) -> list[str]:
+    """
+    Deja las entradas del almacén igual a lo que dice la salida.
+
+    Se puede llamar cuantas veces se quiera: crea lo que falta, corrige la
+    cantidad o la fecha si cambiaron y borra lo que sobra (salida borrada, o
+    destino que dejó de ser Empaque). Los movimientos que ya están bien no se
+    tocan, así se conserva quién los capturó.
+
+    Con aplicar=False no escribe nada; sólo devuelve los cambios que haría.
+    """
+    salida = (SalidaDia.objects.select_related("campo")
+              .prefetch_related("items").filter(pk=salida_id).first())
+    esperado = clamshells_esperadas(salida)
+
+    existentes: dict[str, list] = {}
+    for m in movimientos_de_salida(salida_id).order_by("id"):
+        existentes.setdefault(m.item.sku, []).append(m)
+
+    cambios = []
+    for _, sku, nombre in SKUS_CLAMSHELL:
+        qty = esperado[sku]
+        movs = existentes.get(sku, [])
+        actual = sum(int(m.quantity) for m in movs)
+
         if qty <= 0:
+            if movs:
+                cambios.append(f"Salida {salida_id} {sku}: quitar entrada de {actual}")
+                if aplicar:
+                    for m in movs:
+                        m.delete()
             continue
-        InventoryMovement.objects.create(
-            item=_articulo(sku, nombre),
-            date=salida.fecha,
-            type="IN",
-            quantity=Decimal(qty),
-            reference=referencia,
-            notes=notas,
-            created_by=usuario,
-        )
-        creados += 1
 
-    return creados
+        if not movs:
+            cambios.append(f"Salida {salida_id} {sku}: crear entrada de {qty}")
+            if aplicar:
+                from empaques.models import InventoryMovement
+                InventoryMovement.objects.create(
+                    item=_articulo(sku, nombre),
+                    date=salida.fecha,
+                    type="IN",
+                    quantity=Decimal(qty),
+                    reference=referencia_entrada(salida),
+                    notes=(salida.notas or "").strip(),
+                    created_by=usuario,
+                )
+            continue
+
+        principal, sobrantes = movs[0], movs[1:]
+        if actual != qty or principal.date != salida.fecha or sobrantes:
+            cambios.append(f"Salida {salida_id} {sku}: ajustar entrada de {actual} a {qty}")
+            if aplicar:
+                for m in sobrantes:
+                    m.delete()
+                principal.quantity = Decimal(qty)
+                principal.date = salida.fecha
+                principal.save(update_fields=["quantity", "date"])
+
+    return cambios
+
+
+def programar_sincronizacion(salida_id: int) -> None:
+    """
+    Sincroniza la salida cuando termine la transacción en curso.
+
+    Al guardar una salida se crean la salida y luego sus renglones, uno por uno;
+    esperar al final evita recalcular con la salida a medias. Si la misma salida
+    se programa varias veces, las corridas de más no cambian nada porque la
+    sincronización es idempotente. Si la transacción se revierte, no corre.
+    """
+    from django.db import transaction
+
+    transaction.on_commit(lambda: sincronizar_entrada_almacen(salida_id))
 
 
 def entradas_queryset(desde=None, hasta=None, campo=None):

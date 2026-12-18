@@ -99,6 +99,14 @@ class ShipmentAdmin(admin.ModelAdmin):
 
     inlines = [ShipmentItemInline]
 
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        # Mismo aviso que en la pantalla de embarques: no bloquea, sólo avisa.
+        from .clamshells import avisos_stock_negativo
+        from django.contrib import messages
+        for aviso in avisos_stock_negativo(form.instance):
+            self.message_user(request, aviso, level=messages.WARNING)
+
 
 # -----------------------------
 # Presentation

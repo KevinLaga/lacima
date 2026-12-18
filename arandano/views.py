@@ -32,7 +32,7 @@ from empaques.utils_inv import post_in_from_field
 from datetime import date as _date
 from django.utils.timezone import localdate
 from .utils_inv import stock_por_campo
-from .almacen_link import (registrar_entrada_almacen, entradas_queryset,
+from .almacen_link import (sincronizar_entrada_almacen, entradas_queryset,
                            resumen_por_campo, totales as totales_entradas)
 
 def aplicar_stock_a_formset(formset, campo, fecha):
@@ -527,8 +527,6 @@ def salidas_create(request):
             with transaction.atomic():
                 salida_dia = form.save()
 
-                # Si destino = EMPAQUE, vamos a acumular totals de clamshells para el almacén de empaques
-                tot_cs6 = tot_cs98 = tot_cs18 = 0
                 is_empaque = (salida_dia.destino == DestinoSalida.EMPAQUE)  # o == "EMPAQUE"
 
                 for cd in formset.cleaned_data:
@@ -589,16 +587,14 @@ def salidas_create(request):
                             ref_id=str(salida_dia.id),
                         )
 
-                        # acumular clamshells para el almacén de empaques (solo por tamaño, sin variedad)
-                        tot_cs6  += cs6
-                        tot_cs98 += cs98
-                        tot_cs18 += cs18
-
-                # 4) Registrar ENTRADA (IN) al almacén de empaques por SKU (una vez por salida)
+                # 4) Registrar ENTRADA (IN) al almacén de empaques por SKU.
+                #    La sincronización calcula los totales desde los renglones
+                #    guardados; aquí se llama para dejar el usuario que capturó.
+                #    Las señales de la salida vuelven a sincronizar al terminar
+                #    la transacción, pero ya no encuentran nada que cambiar.
                 if is_empaque:
-                    registrar_entrada_almacen(
-                        salida_dia,
-                        tot_cs6, tot_cs98, tot_cs18,
+                    sincronizar_entrada_almacen(
+                        salida_dia.id,
                         usuario=request.user if request.user.is_authenticated else None,
                     )
 

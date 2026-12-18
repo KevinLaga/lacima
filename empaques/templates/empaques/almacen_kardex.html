@@ -42,7 +42,7 @@
           <td>{{ m.reference }}</td>
           <td>{{ m.notes }}</td>
           <td>{% if m.created_by %}{{ m.created_by.get_full_name|default:m.created_by.username }}{% endif %}</td>
-          <td class="num">{{ s }}</td>
+          <td class="num"{% if s < 0 %} style="color:#b91c1c;font-weight:700;"{% endif %}>{{ s }}</td>
         </tr>
         {% endwith %}
       {% empty %}
