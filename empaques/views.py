@@ -114,7 +114,8 @@ LEGAL_CLIENT_NAME = {
 "AGRICOLA DH&G VENTURA": "AGRICOLA DH&G VENTURA",
 "AGRICOLA DH&G FAVELA":  "AGRICOLA DH&G FAVELA",
 "AGRICOLA DH&G CRISOFORO": "AGRICOLA DH&G CRISOFORO",
-"AGRICOLA ANGEL DEL NORTE": "AGRICOLA ANGEL DEL NORTE",
+# Sale como Empaque N.1 en los Excel, igual que RC Organics y GH Farms
+"AGRICOLA ANGEL DEL NORTE": "Empaque N.1 S. DE R.L. DE C.V.",
 }
 LOGO_SLUG = {
     'RC': 'rc-organics',
@@ -355,7 +356,7 @@ def _week_single_company_sheet(wb, monday, sunday, empresa_label, rows_iter):
         "GBF Farms": "gbf-farms",
         "AGRICOLA DH & G": "AGRICOLA",
         "AGRICOLA DH&G GONZALO": "AGRICOLA",
-        
+        "AGRICOLA ANGEL DEL NORTE": "gh-farms",   # logo de Empaque N.1
     }
     logo_slug = LOGO_SLUG_MAP.get(empresa_label)
     if logo_slug:
@@ -1874,7 +1875,8 @@ def production_xlsx(request, prod_date):
         "AGRICOLA DH&G VENTURA": "AGRICOLA DH&G VENTURA",
         "AGRICOLA DH&G FAVELA": "AGRICOLA DH&G FAVELA",
         "AGRICOLA DH&G CRISOFORO": "AGRICOLA DH&G CRISOFORO",
-        "AGRICOLA ANGEL DEL NORTE": "AGRICOLA ANGEL DEL NORTE",
+        # Sale como Empaque N.1, igual que RC y GH
+        "AGRICOLA ANGEL DEL NORTE": "Empaque N.1 S. DE R.L. DE C.V.",
     }
     LOGO_SLUG = {
         "LACIMA":  "la-cima-produce",
@@ -1892,7 +1894,7 @@ def production_xlsx(request, prod_date):
         "AGRICOLA DH&G VENTURA": "AGRICOLA",
         "AGRICOLA DH&G FAVELA": "AGRICOLA",
         "AGRICOLA DH&G CRISOFORO": "AGRICOLA",
-        "AGRICOLA ANGEL DEL NORTE": "AGRICOLA",
+        "AGRICOLA ANGEL DEL NORTE": "gh-farms",   # logo de Empaque N.1
     }
     legal_name = LEGAL_COMPANY.get(empresa, empresa)
     logo_slug  = LOGO_SLUG.get(empresa)
@@ -2874,6 +2876,7 @@ def shipment_list(request):
             "GBF Farms": "gbf-farms",
             "Agricola DH & G": "AGRICOLA",
             "AGRICOLA DH & G GONZALO": "AGRICOLA",
+            "AGRICOLA ANGEL DEL NORTE": "gh-farms",   # logo de Empaque N.1
         }
 
         logo_slug = LOGO_SLUG_MAP.get(emp_label)
@@ -3106,6 +3109,7 @@ def shipment_list(request):
                 "GBF Farms": "gbf-farms",
                 "Agricola DH & G": "AGRICOLA",
                 "Agricola DH & G GONZALO": "AGRICOLA",
+                "AGRICOLA ANGEL DEL NORTE": "gh-farms",   # logo de Empaque N.1
             }
             logo_slug = LOGO_SLUG_MAP.get(emp_label)
             if logo_slug:
@@ -4817,6 +4821,8 @@ def daily_report(request, shipment_id=None):
         # --- Logo en A1 (escalado) ---
         _logo_override = {
             "PRODUCTORA EL GARAL": "garal.jpg",
+            # Empaque N.1: comparte el logo de RC Organics / GH Farms
+            "AGRICOLA ANGEL DEL NORTE": "gh-farms.png",
         }
         _logo_file = _logo_override.get(cliente, f'{slugify(cliente)}.png')
         logo_path = os.path.join(settings.BASE_DIR, 'static', 'logos', _logo_file)
