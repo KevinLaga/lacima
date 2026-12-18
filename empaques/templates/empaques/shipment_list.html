@@ -186,6 +186,28 @@
     .num-col { text-align:center; }
     .counter { color:#9ca3af; font-size:12px; }
 
+    /* Columnas # y Embarque fijas a la izquierda.
+       Son 16 empresas, asi que la tabla se recorre de lado; sin esto se
+       pierde de vista a que embarque pertenece cada numero. */
+    .table-card th.col-fija-1, .table-card td.col-fija-1 {
+      position:sticky; left:0; z-index:2;
+      width:54px; min-width:54px; background:#fff;
+    }
+    .table-card th.col-fija-2, .table-card td.col-fija-2 {
+      position:sticky; left:54px; z-index:2;
+      width:120px; min-width:120px; background:#fff;
+      box-shadow:3px 0 6px rgba(0,0,0,.06);
+    }
+    .table-card thead th.col-fija-1,
+    .table-card thead th.col-fija-2 { background:#1e3a5f; z-index:3; }
+    .table-card tbody tr:hover td.col-fija-1,
+    .table-card tbody tr:hover td.col-fija-2 { background:#f8fafc; }
+
+    .hint-scroll {
+      color:#6b7280; font-size:12px; margin:0 0 8px; display:flex;
+      align-items:center; gap:6px;
+    }
+
     @media(max-width:900px) {
       .downloads-grid { grid-template-columns:1fr 1fr; }
       .page-body { padding:16px; }
@@ -427,12 +449,13 @@
 
   <!-- ── Tabla de embarques ── -->
   <p class="section-title">Todos los embarques</p>
+  <p class="hint-scroll">↔ Desliza la tabla de lado para ver las 16 empresas. Las columnas <strong>#</strong> y <strong>Embarque</strong> se quedan fijas.</p>
   <div class="table-card">
     <table>
       <thead>
         <tr>
-          <th style="background:#1e3a5f;color:#fff;padding:12px 13px;font-size:13px;font-weight:700;text-align:left;">#</th>
-          <th style="background:#1e3a5f;color:#fff;padding:12px 13px;font-size:13px;font-weight:700;text-align:left;">Embarque</th>
+          <th class="col-fija-1" style="background:#1e3a5f;color:#fff;padding:12px 13px;font-size:13px;font-weight:700;text-align:left;">#</th>
+          <th class="col-fija-2" style="background:#1e3a5f;color:#fff;padding:12px 13px;font-size:13px;font-weight:700;text-align:left;">Embarque</th>
           <th style="background:#1e3a5f;color:#fff;padding:12px 13px;font-size:13px;font-weight:700;text-align:left;">Factura</th>
           <th style="background:#1e3a5f;color:#fff;padding:12px 13px;font-size:13px;font-weight:700;text-align:left;">Fecha</th>
           <th style="background:#1e3a5f;color:#fff;padding:12px 13px;font-size:13px;font-weight:700;text-align:left;">Tipo</th>
@@ -458,8 +481,8 @@
       <tbody>
         {% for s in shipments %}
           <tr>
-            <td class="num-col"><span class="counter">{{ forloop.counter }}</span></td>
-            <td><strong>{{ s.tracking_number }}</strong></td>
+            <td class="num-col col-fija-1"><span class="counter">{{ forloop.counter }}</span></td>
+            <td class="col-fija-2"><strong>{{ s.tracking_number }}</strong></td>
             <td style="color:#6b7280; font-size:12px;">{{ s.invoice_number }}</td>
             <td style="white-space:nowrap;">{{ s.date|date:"d/m/Y" }}</td>
             <td>
@@ -492,7 +515,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="21" style="text-align:center; color:#9ca3af; padding:32px;">
+            <td colspan="22" style="text-align:center; color:#9ca3af; padding:32px;">
               No hay embarques registrados.
             </td>
           </tr>
