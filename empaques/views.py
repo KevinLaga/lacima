@@ -4398,19 +4398,18 @@ def daily_report(request, shipment_id=None):
     }
 
     def get_client_order_number(embarque, cliente):
-        """Devuelve el número de orden específico del cliente si existe."""
-        cname = (cliente or "").lower()
-        if "cima" in cname:
-            return getattr(embarque, "order_lacima", None)
-        if "rc" in cname:
-            return getattr(embarque, "order_rc", None)
-        if "gourmet" in cname:
-            return getattr(embarque, "order_gourmet", None)
-        if "gbf" in cname:
-            return getattr(embarque, "order_gbf", None)
-        if "gh" in cname:
-            return getattr(embarque, "order_gh", None)
-        return None
+        """
+        Devuelve el número de orden específico del cliente si existe.
+
+        Antes esta función solo conocía 5 empresas (La Cima, RC, GH, Gourmet
+        y GBF); para todas las demás devolvía None y el manifiesto terminaba
+        imprimiendo el consecutivo general del embarque. Ahora usa
+        _client_order_for, que es la lista completa y la que ya usan los
+        demás reportes, así cualquier empresa nueva funciona sola.
+        """
+        if not embarque:
+            return None
+        return _client_order_for(embarque, cliente)
     def fecha_es(d):
         """Devuelve la fecha en español: LUNES 31 DE AGOSTO DEL 2025 (en mayúsculas)."""
         if not d: # 
