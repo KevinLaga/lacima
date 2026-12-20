@@ -1,53 +1,51 @@
 <h1 align="center">La Cima</h1>
 
 <p align="center">
-  A Django app I built to run the daily paperwork of a blueberry packing operation:<br>
-  shipments, packaging inventory, production, harvest and credits, all in one place.
+  Aplicación en Django que hice para llevar el día a día de un empaque de arándano:<br>
+  embarques, inventario de empaque, producción, cosecha y créditos, todo en un solo lugar.
 </p>
 
 <p align="center">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white">
   <img alt="Django" src="https://img.shields.io/badge/Django-5.2-092E20?logo=django&logoColor=white">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-production-4169E1?logo=postgresql&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-producción-4169E1?logo=postgresql&logoColor=white">
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-local-003B57?logo=sqlite&logoColor=white">
 </p>
 
-## Why I made it
+## Por qué lo hice
 
-The company I work for tracked shipments, production and packaging stock in separate spreadsheets, and every invoice and weekly report was put together by hand. I replaced that with one web app. People enter data once, and the reports and invoices come out of it as Excel files. It saves the team around 10 hours a week.
+En la empresa donde trabajo los embarques, la producción y el inventario de empaque se llevaban por separado, y cada factura y reporte semanal se armaba a mano. Lo cambié por una sola aplicación web: la gente captura una vez y de ahí salen los reportes y las facturas en Excel. Le ahorra al equipo unas 10 horas a la semana.
 
-The app is in Spanish because that is what the people using it speak.
+## Qué hace
 
-## What it does
+**Embarques (`empaques`)**
+- Captura de embarques con sus productos, presentaciones y tamaños.
+- Factura en Excel de un embarque o de cualquier rango de fechas, con filtro por empresa o producto.
+- Remisiones y pedimentos, y un reporte diario que se busca por embarque o número de rastreo.
+- Almacén de material de empaque con kárdex (cada movimiento de cada artículo).
+- Hoja de producción diaria, con Excel del día y de la semana.
 
-**Shipments (`empaques`)**
-- Capture shipments with their items, presentations and sizes.
-- Export an Excel invoice for a single shipment or for any date range, filtered by company or product.
-- Remisiones and pedimentos, plus a daily report you can look up by shipment or tracking number.
-- Packaging warehouse with a kardex (every movement of every item).
-- Daily production sheet, with Excel exports for the day and for the week.
+**Cosecha (`arandano`)**
+- Producción diaria por campo y variedad, y a dónde se fue cada carga.
+- Libro de inventario de producción y salidas.
 
-**Harvest (`arandano`)**
-- Daily production by field (campo) and variety, and where each load went.
-- Inventory ledger that tracks production and outputs.
+**Créditos (`creditos`)**
+- Créditos con garantías, tasa de interés, plan de pagos y abonos.
 
-**Credits (`creditos`)**
-- Credits with collateral, interest rates, payment plans and payments (abonos).
+**Usuarios**
+- Inicio de sesión y recuperación de contraseña.
+- Dos roles que se crean con un solo comando: *Capturista*, que solo captura, y *Gestor*, que ve listas y exporta reportes.
 
-**Users**
-- Login with password reset.
-- Two roles, created with one command: *Capturista* only enters data and *Gestor* can see lists and export reports.
+## Hecho con
 
-## Built with
+- Python 3.11 y Django 5.2
+- openpyxl para los archivos de Excel
+- SQLite en mi computadora y PostgreSQL en producción (con `DATABASE_URL`)
+- WhiteNoise y Gunicorn para el despliegue
 
-- Python 3.11 and Django 5.2
-- openpyxl for the Excel files
-- SQLite on my machine, PostgreSQL in production (through `DATABASE_URL`)
-- WhiteNoise and Gunicorn for deployment
+## Cómo correrlo
 
-## Run it locally
-
-You need Python 3.11 or newer.
+Necesitas Python 3.11 o más reciente.
 
 ```bash
 git clone https://github.com/KevinLaga/lacima.git
@@ -67,21 +65,21 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Then open http://127.0.0.1:8000 and log in with the user you just created.
+Luego abre http://127.0.0.1:8000 y entra con el usuario que acabas de crear.
 
-For a real deployment set these environment variables: `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS` and `DATABASE_URL`.
+Para un servidor real hay que definir estas variables de entorno: `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS` y `DATABASE_URL`.
 
-## Project layout
+## Cómo está organizado
 
 ```
-lacima/      project settings and urls
-empaques/    shipments, packaging inventory, production, reports
-arandano/    harvest production and inventory ledger
-creditos/    credits, collateral and payments
+lacima/      configuración y rutas del proyecto
+empaques/    embarques, inventario de empaque, producción y reportes
+arandano/    producción de cosecha e inventario
+creditos/    créditos, garantías y abonos
 ```
 
-## About me
+## Sobre mí
 
-I'm Kevin Gonzalez, a systems engineer from Baja California Sur. This is the project I'm proudest of, because people use it every day.
+Soy Kevin González, ingeniero en sistemas de Baja California Sur. De todo lo que he hecho, este es el proyecto del que estoy más orgulloso, porque la gente lo usa todos los días.
 
 [LinkedIn](https://www.linkedin.com/in/kevin-laga-879415447/) · [GitHub](https://github.com/KevinLaga)
